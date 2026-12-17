@@ -1,0 +1,26 @@
+{
+    "root": "/var/lib/nyx-pipeline",
+    "dataset_roots": [
+        "/data/observations"
+    ],
+    "threads": 8,
+    "mem_mb": 16384,
+    "max_runs": 2,
+    "git_hosts": [
+        "github.com",
+        "gitlab.com"
+    ],
+    "catalog_hosts": [
+        "pfs.nyxlib.org"
+    ],
+    "local_repositories": false,
+    "development": false,
+    "sdk_path": "/opt/nyx-pipeline/sdk",
+    "snakemake": "snakemake",
+    "sandbox": "bwrap",
+    "allow_network": false,
+    "nyx_url": "mqtt://127.0.0.1:1883",
+    "nyx_device": "PIPELINE_SERVER",
+    "nyx_username": null,
+    "nyx_password": null
+}

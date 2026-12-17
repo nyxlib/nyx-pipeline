@@ -1,0 +1,30 @@
+{
+    "name": "nyx-pipeline",
+    "description": "Nyx Pipeline addon for Nyx Lab.",
+    "version": "1.0.0",
+    "type": "module",
+    "main": "src/plugin.js",
+    "scripts": {
+        "build": "NODE_ENV=production ./node_modules/webpack/bin/webpack.js --config webpack.config.js"
+    },
+    "author": "Jérôme ODIER",
+    "license": "GPL-3.0-only",
+    "dependencies": {
+        "@vueuse/core": "^14.0.0",
+        "@xyflow/vue": "^2.0.3",
+        "vue": "^3.5.27",
+        "vue-router": "^4.5.1"
+    },
+    "devDependencies": {
+        "@babel/preset-env": "^7.27.2",
+        "babel-loader": "^10.0.0",
+        "css-loader": "^7.1.2",
+        "file-loader": "^6.2.0",
+        "nyx-webpack-plugin": "github:nyxlib/nyx-webpack-plugin",
+        "style-loader": "^4.0.0",
+        "terser-webpack-plugin": "^5.3.14",
+        "vue-loader": "^17.4.2",
+        "webpack": "^5.99.9",
+        "webpack-cli": "^6.0.1"
+    }
+}

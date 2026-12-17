@@ -1,0 +1,413 @@
+{
+    "$defs": {
+        "Dependency": {
+            "additionalProperties": false,
+            "description": "Local PF or an explicitly identified external PF.",
+            "properties": {
+                "local_pf": {
+                    "anyOf": [
+                        {
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Local Pf"
+                },
+                "repository": {
+                    "anyOf": [
+                        {
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Repository"
+                },
+                "URL": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Url"
+                },
+                "ref": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/Reference"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null
+                },
+                "pf": {
+                    "anyOf": [
+                        {
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Pf"
+                }
+            },
+            "title": "Dependency",
+            "type": "object"
+        },
+        "Parameter": {
+            "additionalProperties": false,
+            "description": "Typed configuration value and UI metadata.",
+            "properties": {
+                "type": {
+                    "enum": [
+                        "bool",
+                        "int",
+                        "float",
+                        "string",
+                        "enum",
+                        "array"
+                    ],
+                    "title": "Type",
+                    "type": "string"
+                },
+                "label": {
+                    "default": "",
+                    "title": "Label",
+                    "type": "string"
+                },
+                "description": {
+                    "default": "",
+                    "title": "Description",
+                    "type": "string"
+                },
+                "default": {
+                    "default": null,
+                    "title": "Default"
+                },
+                "required": {
+                    "default": true,
+                    "title": "Required",
+                    "type": "boolean"
+                },
+                "min": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Min"
+                },
+                "max": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Max"
+                },
+                "step": {
+                    "anyOf": [
+                        {
+                            "exclusiveMinimum": 0,
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Step"
+                },
+                "choices": {
+                    "items": {},
+                    "title": "Choices",
+                    "type": "array"
+                },
+                "unit": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Unit"
+                },
+                "items": {
+                    "anyOf": [
+                        {
+                            "enum": [
+                                "bool",
+                                "int",
+                                "float",
+                                "string"
+                            ],
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Items"
+                }
+            },
+            "required": [
+                "type"
+            ],
+            "title": "Parameter",
+            "type": "object"
+        },
+        "Reference": {
+            "additionalProperties": false,
+            "description": "Explicit Git reference, never an ambiguous revision expression.",
+            "properties": {
+                "type": {
+                    "enum": [
+                        "branch",
+                        "tag",
+                        "commit"
+                    ],
+                    "title": "Type",
+                    "type": "string"
+                },
+                "value": {
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "title": "Value",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "type",
+                "value"
+            ],
+            "title": "Reference",
+            "type": "object"
+        },
+        "Resources": {
+            "additionalProperties": false,
+            "description": "Requested scheduling resources, in cores and MiB.",
+            "properties": {
+                "threads": {
+                    "default": 1,
+                    "minimum": 1,
+                    "title": "Threads",
+                    "type": "integer"
+                },
+                "mem_mb": {
+                    "default": 256,
+                    "minimum": 1,
+                    "title": "Mem Mb",
+                    "type": "integer"
+                }
+            },
+            "title": "Resources",
+            "type": "object"
+        },
+        "Slot": {
+            "additionalProperties": false,
+            "description": "Ordered collection of zero or more files.",
+            "properties": {
+                "type": {
+                    "const": "files",
+                    "default": "files",
+                    "title": "Type",
+                    "type": "string"
+                },
+                "label": {
+                    "default": "",
+                    "title": "Label",
+                    "type": "string"
+                },
+                "description": {
+                    "default": "",
+                    "title": "Description",
+                    "type": "string"
+                },
+                "extensions": {
+                    "items": {
+                        "type": "string"
+                    },
+                    "title": "Extensions",
+                    "type": "array"
+                },
+                "product": {
+                    "anyOf": [
+                        {
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Product"
+                },
+                "required": {
+                    "default": true,
+                    "title": "Required",
+                    "type": "boolean"
+                },
+                "min_items": {
+                    "default": 0,
+                    "minimum": 0,
+                    "title": "Min Items",
+                    "type": "integer"
+                },
+                "max_items": {
+                    "anyOf": [
+                        {
+                            "minimum": 0,
+                            "type": "integer"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Max Items"
+                }
+            },
+            "title": "Slot",
+            "type": "object"
+        }
+    },
+    "additionalProperties": false,
+    "description": "Executable PF contract.",
+    "properties": {
+        "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+        },
+        "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+            "title": "Id",
+            "type": "string"
+        },
+        "kind": {
+            "const": "executable",
+            "default": "executable",
+            "title": "Kind",
+            "type": "string"
+        },
+        "name": {
+            "title": "Name",
+            "type": "string"
+        },
+        "version": {
+            "pattern": "^\\d+\\.\\d+\\.\\d+(?:[-+][A-Za-z0-9.-]+)*$",
+            "title": "Version",
+            "type": "string"
+        },
+        "category": {
+            "default": "Utilities",
+            "title": "Category",
+            "type": "string"
+        },
+        "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+        },
+        "keywords": {
+            "items": {
+                "type": "string"
+            },
+            "title": "Keywords",
+            "type": "array"
+        },
+        "documentation": {
+            "anyOf": [
+                {
+                    "type": "string"
+                },
+                {
+                    "type": "null"
+                }
+            ],
+            "default": null,
+            "title": "Documentation"
+        },
+        "inputs": {
+            "patternProperties": {
+                "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$": {
+                    "$ref": "#/$defs/Slot"
+                }
+            },
+            "title": "Inputs",
+            "type": "object"
+        },
+        "outputs": {
+            "patternProperties": {
+                "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$": {
+                    "$ref": "#/$defs/Slot"
+                }
+            },
+            "title": "Outputs",
+            "type": "object"
+        },
+        "parameters": {
+            "patternProperties": {
+                "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$": {
+                    "$ref": "#/$defs/Parameter"
+                }
+            },
+            "title": "Parameters",
+            "type": "object"
+        },
+        "dependencies": {
+            "patternProperties": {
+                "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$": {
+                    "$ref": "#/$defs/Dependency"
+                }
+            },
+            "title": "Dependencies",
+            "type": "object"
+        },
+        "resources": {
+            "$ref": "#/$defs/Resources"
+        },
+        "network": {
+            "default": false,
+            "title": "Network",
+            "type": "boolean"
+        }
+    },
+    "required": [
+        "id",
+        "name",
+        "version"
+    ],
+    "title": "Descriptor",
+    "type": "object"
+}

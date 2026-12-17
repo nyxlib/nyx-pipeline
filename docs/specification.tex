@@ -1,0 +1,842 @@
+% !TeX program = pdflatex
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage[margin=24mm,headheight=15pt]{geometry}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{booktabs,tabularx,longtable,array}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{lastpage}
+
+\definecolor{navy}{HTML}{17324D}
+\definecolor{teal}{HTML}{087A80}
+\definecolor{muted}{HTML}{506475}
+\definecolor{pale}{HTML}{F1F5F7}
+\definecolor{rulegray}{HTML}{D6E0E5}
+\hypersetup{colorlinks=true,linkcolor=navy,urlcolor=teal,pdftitle={Nyx Pipeline - Software Requirements Specification},pdfsubject={Astronomical data processing server}}
+\titleformat{\section}{\Large\bfseries\color{navy}}{\thesection}{0.7em}{}[\vspace{2pt}\color{rulegray}\titlerule]
+\titleformat{\subsection}{\large\bfseries\color{navy}}{\thesubsection}{0.7em}{}
+\setlist[itemize]{leftmargin=1.5em,itemsep=2pt,topsep=4pt}
+\setlist[enumerate]{leftmargin=1.7em,itemsep=2pt,topsep=4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\LTpre}{5pt}
+\setlength{\LTpost}{5pt}
+\renewcommand{\arraystretch}{1.2}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\req}[2]{\par\noindent\textbf{\textcolor{teal}{#1}}\enspace #2\par}
+\newcommand{\must}{\textbf{shall}}
+\lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{pale},frame=single,rulecolor=\color{rulegray},framesep=7pt,breaklines=true,columns=fullflexible,keepspaces=true,showstringspaces=false,aboveskip=7pt,belowskip=7pt,upquote=true}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{muted} NYX PIPELINE / SOFTWARE REQUIREMENTS}
+\fancyhead[R]{\small\color{muted} Nyx Pipeline 1.0.0}
+\fancyfoot[L]{\small\color{muted} Software requirements specification}
+\fancyfoot[R]{\small\color{muted}\thepage\ / \pageref*{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\raggedbottom
+\emergencystretch=2em
+
+\begin{document}
+
+\begin{titlepage}
+\thispagestyle{empty}
+\vspace*{18mm}
+{\Large\bfseries\color{teal} NYX / SOFTWARE SYSTEMS\par}
+\vspace{18mm}
+{\fontsize{38}{44}\selectfont\bfseries\color{navy} Astronomical Data\\[3pt] Processing Pipeline\par}
+\vspace{8mm}
+{\LARGE\color{muted} Software Requirements Specification\par}
+\vspace{12mm}
+\textcolor{teal}{\rule{\textwidth}{1.5pt}}
+\vspace{8mm}
+{\large A modular Python server for declarative scientific workflows, Git-distributed Processing Functions, Snakemake execution and Nyx control, with a graphical Nyx Lab addon.\par}
+\vfill
+\begin{tabularx}{\textwidth}{@{}L{38mm}Y@{}}
+\toprule
+Implementation baseline & Nyx Pipeline 1.0.0 / PF SDK 0.2.0 \\
+Date & 17 December 2026 \\
+Scope & Server, PF SDK, repository management, official catalogue and Nyx Lab graphical client \\
+Delivery objective & Complete local execution system and integrated Nyx Lab graphical client \\
+Normative language & ``Shall'' denotes a mandatory acceptance requirement. Examples are illustrative unless specified otherwise. \\
+\bottomrule
+\end{tabularx}
+\vspace{10mm}
+\end{titlepage}
+\setcounter{page}{2}
+
+{\footnotesize\setlength{\parskip}{0pt}\tableofcontents}
+\clearpage
+
+\section{Purpose and scope}
+
+The system shall provide an end-to-end platform for creating, validating, distributing, executing and monitoring file-oriented scientific workflows. Its primary use case is astronomical data reduction, from raw observations to calibrated images, catalogues, spectra, light curves and other scientific products. The core shall remain independent of FITS, Astropy, NumPy and any particular scientific algorithm or file format.
+
+\req{SCP-01}{The delivery shall comprise a Python server, an independently installable Python Processing Function (PF) SDK, a Git repository installer and registry, persistent storage, a Snakemake compiler and execution supervisor, a broker-authorized MQTT request/reply protocol, real-time events, a Nyx software device, an official-catalogue implementation and representative executable PF repositories.}
+\req{SCP-02}{An operator shall be able to install PFs, author a graph through MQTT, validate and save it, register input data, execute multiple runs concurrently, inspect progress and logs, retrieve results, cancel or resume runs, and upgrade PFs without changing historical runs. No graphical client shall be required to perform these operations.}
+\req{SCP-03}{The target deployment is a complete local Linux system. Production acceptance is distinct from the implemented interface. A supported Python 3 version (baseline: 3.12), compatible stable Snakemake version, Git and Nyx package shall be pinned and tested together. The server shall be modular but shall not require a separate broker other than Nyx's MQTT infrastructure, a distributed task queue or an external database.}
+\req{SCP-04}{The graphical client shall be implemented as a Nyx Lab addon consuming the documented API contracts. Distributed/HPC execution, inter-run scientific caching, arbitrary loops, conditional graph construction and automatic per-file dynamic fan-out are excluded from this release. Static branching, joining and batch collections are mandatory.}
+
+\subsection{Design principles}
+\begin{itemize}
+    \item KISS: a modular monolith, small explicit interfaces, standard Python facilities wherever practical, no speculative infrastructure.
+    \item Declarative workflows: JSON graphs are the source of truth; generated Snakefiles are derived artefacts.
+    \item Independent scientific code: executable PFs do not depend on the server, Nyx or Snakemake.
+    \item Immutable identities: graphs, repository revisions, installed environments and run snapshots are not silently changed.
+    \item Explicit data ownership, reproducibility, failure recovery and auditable execution.
+\end{itemize}
+
+\clearpage
+\section{Architecture and terminology}
+
+\begin{center}
+\begin{tikzpicture}[font=\small, box/.style={draw=navy,rounded corners=3pt,fill=pale,align=center,minimum height=9mm,text width=34mm}, service/.style={box,text width=43mm}, link/.style={-{Stealth[length=2mm]},thick,draw=muted}]
+\node[box] (client) {MQTT clients\\(Nyx Lab / CLI)};
+\node[box,right=13mm of client] (nyx) {Nyx network\\MQTT / INDI};
+\node[box,right=13mm of nyx] (catalogue) {Official catalogue\\and Git repositories};
+\node[service,below=12mm of client] (api) {MQTT RPC\\NyxNode};
+\node[service,below=12mm of nyx] (core) {Graph / registry\\execution service};
+\node[service,below=12mm of catalogue] (repo) {Git installer\\dependency resolver};
+\node[box,below=12mm of api] (db) {SQLite\\metadata / states};
+\node[box,below=12mm of core] (engine) {Snakemake\\one engine per run};
+\node[box,below=12mm of repo] (store) {Immutable PFs\\and environments};
+\node[box,below=9mm of engine] (runs) {Isolated tasks\\data / logs / results};
+\draw[link] (client)--(api); \draw[link] (nyx)--(api); \draw[link] (catalogue)--(repo);
+\draw[link] (api)--(core); \draw[link] (core)--(repo); \draw[link] (core)--(db);
+\draw[link] (core)--(engine); \draw[link] (repo)--(store); \draw[link] (store)--(engine); \draw[link] (engine)--(runs);
+\end{tikzpicture}
+\end{center}
+
+\begin{tabularx}{\textwidth}{@{}L{34mm}Y@{}}
+\toprule
+Term & Meaning \\
+\midrule
+Repository & Git project distributing one or more PF definitions. \\
+Revision & Exact Git commit associated with a repository identity. \\
+Installation & Validated revision plus a specific immutable Python environment, when needed, and a dependency lock. \\
+Executable PF & Python command implementing one scientific operation. \\
+Node & Configured occurrence of a PF in a graph; multiple nodes may use the same PF. \\
+Pipeline & Named, user-authored top-level graph; a saved version is immutable. \\
+Run & One execution of one pipeline version, with bound inputs, resources and a frozen dependency closure. \\
+Task & Concrete executable or native PF occurrence; may have multiple attempts. \\
+Artifact & A published Files collection, its manifest or a regular file member. \\
+Dataset & Ordered collection of regular files produced or consumed by a PF; legacy registered sources remain supported. \\
+\bottomrule
+\end{tabularx}
+
+\req{ARC-01}{A single transport-independent service layer shall serve all MQTT operations; the Nyx transport shall not implement independent execution logic. A single authoritative scheduler shall control state transitions and resource allocations.}
+\req{ARC-02}{The compiler shall generate a complete deterministic execution plan from a validated and bound graph. The engine adapter shall launch an isolated Snakemake process per run and persist its actual invocation, version and exit status.}
+\req{ARC-03}{External I/O, Git installation, execution supervision and event delivery shall not block API request processing. Long operations shall have persistent identifiers and queryable status.}
+
+\section{Processing Function contract}
+
+\subsection{Common descriptor}
+\req{PF-01}{Every PF shall expose a versioned JSON descriptor containing a stable local ID, name, semantic version, kind (\code{executable}), category, description, inputs, outputs, parameters and a declared dependency map. Executable PFs shall also describe resource defaults. Descriptors shall support keywords and optional documentation links.}
+\req{PF-02}{IDs shall use a documented restricted identifier grammar (letters, digits, dot, underscore and hyphen; no path traversal or separators). The qualified identity shall include the registered repository ID, exact commit and PF ID; an installation ID shall additionally identify the resolved dependency and environment snapshot. Two revisions may coexist.}
+\req{PF-03}{Descriptors shall be validated against published, versioned JSON Schemas. Unknown incompatible schema versions, duplicate IDs, malformed types and invalid defaults shall be rejected with actionable diagnostics. The registry shall return descriptors without executing code on each request.}
+
+\subsection{Slots and parameters}
+\begin{tabularx}{\textwidth}{@{}L{34mm}Y@{}}
+\toprule
+Field & Contract \\
+\midrule
+Slot identifier & Stable within the input or output namespace. \\
+\code{label}, \code{description} & Human-readable UI metadata; if omitted, the slot ID is the label and the description is empty. \\
+\code{type} & Only \code{files} is supported, an ordered list of files represented by a manifest at execution time. \\
+\code{extensions} & List of allowed suffixes for regular file members; an empty list accepts any extension. \\
+\code{product} & Optional scientific product identifier, e.g. \code{image.calibration.bias}; exact match when both ends declare a product. \\
+\code{required} & Input presence requirement; outputs in this release are mandatory. \\
+Cardinality & \code{min_items} defaults to zero; \code{max_items} defaults to unlimited. Exactly one file is expressed by minimum and maximum both equal to one; empty collections are permitted when the minimum is zero. \\
+Parameter & Boolean, integer, float, string, enum or typed array, with label, description, default, required, bounds, choices, unit and step where relevant. Missing labels fall back to parameter IDs. \\
+\bottomrule
+\end{tabularx}
+
+\req{PF-04}{Ordered lists of regular files shall be the only inter-PF data transport. Numeric or structured results shall be serialized, e.g. as JSON, CSV or FITS. Parameters shall be finite JSON values, distinct from data slots. A parameter shall not implicitly grant access to an arbitrary filesystem path.}
+\req{PF-05}{A connection shall require compatible cardinality ranges; actual cardinality shall be validated at consumption. Every possible producer extension shall be accepted by the consumer unless the graph explicitly selects a compatible representation. When both products are declared, they shall match; an undeclared product is a wildcard with a validation warning. No implicit format conversion is permitted. The native Merge PF shall combine multiple ordered lists where required.}
+\req{PF-06}{A collection manifest shall be a versioned JSON object. Generated collections shall own a dedicated payload directory with relative entries (schema 1). Only trusted native File Glob and forwarding outputs may use schema 2 with ordered absolute source paths, authorized by the server and passed as explicit input references. The SDK shall resolve both schemas through the same Files API. Empty collections are valid only when the slot permits zero items. A collection is a single batch input or output, not an implicit request to spawn one task per item. The legacy type name \code{collection} is accepted as an alias; single-file and directory slot types are not supported. A required input accepts a collection only when its item-count constraints are met; validate actual counts at run binding or producer completion.}
+
+\subsection{Executable PF command line}
+\req{PF-07}{An executable PF shall be callable independently of the server with the SDK installed. The following interface is mandatory. The description command shall emit only one JSON document on stdout and shall not perform processing or network I/O.}
+\begin{tabularx}{\textwidth}{@{}L{36mm}Y@{}}
+\toprule
+Option & Semantics \\
+\midrule
+\code{--describe} & Print the complete descriptor. No workdir or config required. \\
+\code{--help}, \code{--version} & CLI help and declared PF version. \\
+\code{--workdir PATH} & Required for execution; private scratch/work directory. \\
+\code{--config PATH} & Required execution JSON, including resolved parameters and slot bindings. \\
+\code{--logfile PATH} & Explicit task-attempt log destination. Standalone default: workdir-local log. \\
+\code{--loglevel LEVEL} & Standard Python severity; default INFO. \\
+\code{--threads N} & Positive allocated thread count, not a resource request. \\
+\bottomrule
+\end{tabularx}
+
+\req{PF-08}{Exit status 0 shall mean that processing finished and all declared outputs were produced. Nonzero status shall mean failure (2 for invalid arguments/configuration, 1 for processing failures; other nonzero values are preserved). The server shall independently verify outputs and shall never treat exit status alone as proof of success. Termination signals shall propagate as cancellation or interruption according to the run state.}
+\req{PF-09}{The SDK shall implement argument parsing, descriptor serialization, configuration validation, typed slot access, parameter access, standard logging, progress events, error handling and directory setup. It shall expose an extensible \code{ProcessingFunction} base class and a \code{Context} with resolved inputs, output destinations, parameters, workdir, logger, threads and progress. The context shall expose a read-only snapshot of the effective process environment through \code{context.environment}. The snapshot may contain credentials, including inherited process variables, and must not be logged. Scientific code shall remain the responsibility of the PF.}
+\req{PF-10}{The execution configuration shall contain schema version, effective parameters, input paths, server-assigned staging output paths, and optional managed task metadata. Reference-backed input names shall be identified explicitly; execution resources are passed by the runner. Absent optional inputs shall be represented by null, or an absent collection binding, not fabricated files. The SDK shall not open the server database or require a network connection.}
+
+\subsection{Files SDK and publication}
+\req{PF-11}{The SDK shall expose \code{context.files(name)} and \code{context.publish(name, paths)} for ordered inputs and local output publication. Legacy file and directory slot types are unsupported. The compatibility method \code{context.collection(name)} delegates to \code{files}. An unbound optional input resolves to an empty list.}
+\req{PF-12}{A local output shall contain \code{manifest.json} at the root and regular file members directly in that directory. The SDK shall preserve basenames when possible; case-insensitive collisions shall receive numeric suffixes starting at \code{_2}, without consuming an existing unique basename. Reserved manifest and Snakemake marker names shall not collide. Already correctly placed files shall not be copied again. The manifest shall retain the order of the supplied paths. Publication is staged and verified by the task runner before becoming visible downstream.}
+\begin{lstlisting}
+{"schema_version": 1, "files": ["image.fits", "image_2.fits"]}
+{"schema_version": 2, "files": ["/data/input/image.fits"]}
+\end{lstlisting}
+Schema 1 paths are relative to the collection root; schema 2 paths are absolute and restricted to trusted source references. Local manifest names are unique; reference lists may repeat paths. Symbolic links, escaping paths and missing or incompatible members are rejected. The SDK supplies a read-only environment snapshot, a private work directory, logging and progress reporting. Its filename helper is described in NAT-04.
+
+\subsection{Example executable descriptor}
+\begin{lstlisting}
+{
+    "schema_version": 1,
+    "id": "master_bias",
+    "name": "Master Bias",
+    "version": "1.0.0",
+    "category": "Calibration",
+    "description": "Build a master bias from individual frames.",
+    "inputs": {"images": {"extensions": [".fits"], "min_items": 1}},
+    "outputs": {"master": {"extensions": [".fits"], "min_items": 1, "max_items": 1}},
+    "parameters": {"sigma": {"type": "float", "default": 3.0,
+                             "min": 1.0, "max": 10.0, "step": 0.1}},
+    "resources": {"threads": 4, "mem_mb": 2048},
+    "network": false
+}
+\end{lstlisting}
+The slot type defaults to \code{files}; it need not be explicitly declared. The descriptor's \code{network} flag defaults to false. The resource defaults are one thread and 256 MiB.
+
+\section{Git distribution and dependency management}
+
+\subsection{Official catalogue}
+\req{CAT-01}{The official catalogue shall be served directly at \url{https://pfs.nyxlib.org/}, using HTTPS and an HTTP success response with \code{application/json}. Its root shall be a JSON array, with the exact six case-sensitive keys shown below in each entry. The URL shall return JSON rather than an HTML landing page.}
+\begin{lstlisting}
+[
+    {
+        "name": "Astronomical Calibration",
+        "description": "Bias, dark, flat and science calibration.",
+        "URL": "https://github.com/nyxlib/pf-calibration.git",
+        "tag": "v1.0.0",
+        "keywords": ["astronomy", "calibration", "fits"],
+        "licence": "LGPL-3.0-or-later"
+    }
+]
+\end{lstlisting}
+The URL and tag in this example are illustrative, not assertions that the repository or release currently exists. The licence is a SPDX identifier or expression; names and descriptions are strings, URL is a Git repository URL, tag is the recommended release tag and keywords is an array of strings.
+\req{CAT-02}{The server shall support the official catalogue by default, configurable third-party catalogues of the same format, and arbitrary administrator-approved repositories without catalogue membership. Catalogue refresh shall validate all entries, cache the last valid response, expose fetch time and errors, and shall not install code automatically. A catalogue outage shall not prevent installed workflows from running.}
+\req{CAT-03}{Delivery shall include the catalogue source, JSON validation and deployment instructions for an HTTPS static endpoint. Publication on the actual Nyx domain requires DNS/hosting authority. An equivalent local HTTPS test endpoint shall be provided for acceptance tests.}
+
+\subsection{Repository layout and bootstrap manifest}
+\req{REP-01}{A repository may distribute one or more executable PFs. The root shall contain \code{repository.json}, a declarative, versioned bootstrap manifest readable before running any repository code, together with a licence and documentation. Executable repositories shall declare Python package dependencies in \code{pyproject.toml}.}
+\begin{lstlisting}
+pf-calibration/
+    repository.json
+    pyproject.toml
+    README.md
+    LICENSE
+    pfs/
+        master_bias.py
+        master_dark.py
+\end{lstlisting}
+\req{REP-02}{The manifest shall specify repository ID, schema version, PF entry IDs, kinds, entry paths and PF dependency aliases. The entry is a Python script interrogated with \code{--describe}. Every entry shall be relative to the repository root and shall resolve inside it. No arbitrary discovery or execution of unlisted scripts is permitted.}
+\begin{lstlisting}
+{
+    "schema_version": 1,
+    "id": "org.nyxlib.calibration",
+    "name": "Astronomical Calibration",
+    "processing_functions": [
+        {
+            "id": "master_bias", "kind": "executable",
+            "entry": "pfs/master_bias.py", "dependencies": {}
+        },
+        {
+            "id": "master_dark", "kind": "executable",
+            "entry": "pfs/master_dark.py", "dependencies": {}
+        }
+    ]
+}
+\end{lstlisting}
+The dependency map above is the bootstrap authority. The corresponding PF descriptor shall expose the identical dependency map, explicitly or through SDK loading of the same static manifest. A discrepancy shall be rejected. Local dependencies resolve to the same repository commit; external dependencies identify an expected repository ID, URL, typed Git reference and PF ID.
+
+\subsection{Revision resolution and installation}
+\req{REP-03}{The MQTT interface shall allow selecting an explicit branch, tag or commit for any Git URL. The installer shall resolve the requested reference to a full commit object ID, record both requested and resolved values, and check out that immutable commit. Branches and tags shall never be followed implicitly by an existing installation. The same repository ID shall not be silently associated with a different Git origin. The operator shall only supply the Git URL and typed reference; the installer shall discover the repository ID from the fetched manifest. Remote references shall be browsable before registration. Existing ID-based commands shall remain compatible. Automatically discovered origins shall be retained only while associated installations exist, with cleanup after failed installations, final removal and startup recovery. Explicit approvals and legacy origin records shall remain available.}
+\req{REP-04}{Git operations shall use the native Git executable, argument arrays, explicit timeouts, approved protocols and a restricted environment. Private repositories may use server-managed HTTPS credentials or SSH identities with host verification. Credentials shall not enter URLs stored in the database, command diagnostics, descriptors or logs.}
+\req{REP-05}{The installer shall resolve the complete transitive PF dependency closure, including local and external edges, before making the requested installation available. It shall verify each expected repository identity and PF ID; reuse compatible immutable installations; and reject missing or malformed references, dependency cycles, conflicting aliases and unapproved origins. Different exact versions of a dependency may coexist if bound to distinct aliases/installations.}
+\req{REP-06}{The resolver shall maintain an explicit dependency graph keyed by repository, commit and PF identity. It shall detect cycles by the active traversal stack, deduplicate completed resolutions, bound recursion depth and closure size, and report a dependency chain for each failure. Requested mutable references shall be resolved consistently within one operation. Dependency approval shall cover all newly introduced origins and commits before code or package build hooks are executed.}
+\req{REP-07}{PF dependencies are graph-level or installation-level relationships, not Python package requirements. Executable PFs may declare dependencies for installation/metadata purposes but shall not invoke other managed PFs as hidden workflow tasks. Any scientific dependency requiring execution shall be expressed as a graph edge. The server shall not inject another PF's environment into the current Python interpreter.}
+\req{REP-08}{Each executable repository installation shall use a dedicated virtual environment created at its permanent path. The installer shall install its declared dependencies and a compatible SDK, validate the executable descriptions and record the Python version, package versions, lock or wheel hashes where available, installation ID and environment fingerprint. Environments shall never be relocated or modified in place; rebuilding with changed dependencies creates a new installation identity.}
+\req{REP-09}{Installation shall be an asynchronous, persistent operation with externally visible states QUEUED, RUNNING, READY, FAILED and CANCELLED. Resolution, download, environment installation and validation are phases of the operation, not separate public states. Interrupted operations are marked failed on startup. An installation becomes visible to workflow creation only when its required closure is ready and validated. Failed partial directories shall not be usable; recovery and cleanup shall be safe after server restart. Concurrent identical installs shall be deduplicated or serialized.}
+\req{REP-10}{A lock shall record every alias edge and its exact resolved target installation, repository URL, full commit, PF ID and environment identity. A lock shall be immutable and serializable. An installation with the same source commit but a different dependency resolution or SDK version shall receive a distinct installation ID. Exported locks shall allow restoration of exact dependencies, subject to availability of sources and binary distributions.}
+\req{REP-11}{Updates shall install new immutable revisions/closures, never run \code{git pull} on an active installation. Migration shall create a new pipeline version, revalidate interfaces and parameter bindings, and require explicit operator action. Uninstall shall retire the selected installation and its dependent installations without deleting workflow graphs, published versions or runs. Retained environments shall remain available to existing run snapshots; new publications and run submissions shall require active installations. Reinstallation shall restore the same immutable identity. The registry shall expose reference counts and dependency trees.}
+
+\section{Native Processing Functions}
+
+The server shall register the following eleven PFs automatically, without a Git
+repository or individual virtual environment. Native revision identifiers remain
+internal; the palette displays only the descriptor's semantic version.
+
+\begin{longtable}{@{}L{35mm}L{121mm}@{}}
+\toprule PF & Contract \\
+\midrule\endfirsthead
+\toprule PF & Contract \\
+\midrule\endhead
+File Glob & Approved server directory and glob pattern; configurable sort order and optional maximum file count; ordered absolute reference manifest. \\
+File Copy & Files; independent copy with unique member basenames. \\
+File Rename & Files; independent copy under the configured basename; collections use indexed names. \\
+Archive Create & Files; ZIP, TAR or TAR.GZ output. \\
+Archive Extract & Exactly one archive file; local ordered collection, extraction count and MiB limits. \\
+Checksum & Files; SHA-256 checksum text file. \\
+Delay & Configurable paired slots; wait a finite nonnegative number of seconds before forwarding. \\
+Barrier & Configurable paired slots; wait for every parent completion before forwarding. \\
+Pass Through & Configurable paired slots; forward without a delay or scientific transformation. \\
+Merge & One to 64 ordered input lists (default two); concatenate into one Files output. \\
+Pipeline End & Multiple incoming products; completion manifest and terminal product aliases. \\
+\bottomrule
+\end{longtable}
+
+\req{NAT-01}{The Delay, Barrier and Pass Through contracts shall provide one to 64 paired input/output slots, configured in node properties, with an optional common extension. The compiler shall resolve these contracts before connection validation. The editor shall protect connected or publicly bound slots against removal.}
+\req{NAT-02}{Native forwarding shall preserve trusted reference collections without copying source payloads. Local payloads shall be hard-linked when possible or copied otherwise. Inputs shall remain read-only in production isolation. File Copy and File Rename shall make independent copies and shall never mutate upstream data.}
+\req{NAT-03}{Archive extraction shall stream regular files into a private collection, reject links, traversal and duplicate destinations, and enforce configurable maximum member count and extracted size. Native outputs shall use the same staging, validation and completion receipts as executable PFs.}
+\req{NAT-04}{The SDK shall provide \code{context.filename(kind, extension, timestamp, index, prefix, suffix)}. It shall return a portable basename with an optional UTC attempt timestamp (microseconds), six-digit index, prefix and suffix. It shall reject unsafe components. The caller shall supply distinct indices when necessary. The helper generates basenames, not paths; PFs may use it within collection output directories.}
+
+\req{NAT-05}{Merge shall wait for all parent receipts, concatenate input members in numeric slot order, preserve duplicates and accept empty lists. Native source-only reference collections may be forwarded without copying; local members may be hard-linked with a copy fallback. Mixed external and local inputs shall snapshot external members.}
+
+\section{Pipeline definition, validation and compilation}
+\subsection{Canonical graph format}
+\req{GRF-01}{The graph JSON shall contain schema version, name, description, node IDs, immutable installation/PF references, parameters, directed slot connections, named external input bindings, named final output bindings and optional client layout metadata (position, labels and groups). Layout metadata shall have no execution semantics. A graph may contain executable and native PFs.}
+\begin{lstlisting}
+{
+    "schema_version": 1,
+    "name": "Asteroid photometry",
+    "nodes": [
+        {
+            "id": "calibration",
+            "installation_id": "ins-calibration-01",
+            "pf": "master_dark",
+            "parameters": {"sigma": 3.0},
+            "position": {"x": 100, "y": 200}
+        }
+    ],
+    "connections": [],
+    "inputs": {
+        "bias": [{"node": "calibration", "slot": "bias"}],
+        "dark": [{"node": "calibration", "slot": "images"}]
+    },
+    "outputs": {
+        "master_dark": {"node": "calibration", "slot": "master"}
+    }
+}
+\end{lstlisting}
+Illustrative installation IDs are opaque server-issued identifiers; the persisted version also contains the full locked identity for every node. Legacy public input values may be supplied at run submission. New self-contained workflows use source PFs whose parameters identify approved server directories and patterns.
+\req{GRF-02}{Draft graphs may be incomplete and saved with diagnostics. Publishing a new immutable executable version shall require successful static validation. If the graph matches the latest published version except for node positions, publication shall return that version without creating or changing any published record. Run submission shall additionally validate dataset bindings, available installations, execution policy, resource feasibility and output plans. Edits shall use optimistic concurrency (draft revision); conflicting changes shall return a conflict rather than silently overwrite data.}
+\req{GRF-03}{Validation shall cover schema, unique IDs, existence of PFs and slots, compatible types/extensions/products, cardinality, required inputs, parameter constraints, cycles, nested dependencies, output ownership, at least one requested target, resource constraints and expansion limits. Diagnostics shall include a stable code, severity, JSON pointer, node/slot identity and actionable message. Nodes not contributing to a requested target shall generate a warning and shall not execute.}
+For ordered collection assembly, use the native Merge PF with explicit numbered input slots. Ordinary input slots accept one producer; Pipeline End is the special multi-parent terminal boundary. Composite PFs and recursive graph expansion are outside the current contract.
+
+\req{GRF-04}{Graph validation and compilation shall be callable independently of run execution. Import/export shall preserve versioned graph JSON, references and layout; imports shall report missing installations and shall not execute or install code without approval.}
+
+\req{GRF-05}{A top-level workflow may close its branches with built-in Pipeline End nodes. Each end node shall accept multiple distinct incoming products regardless of file format, wait for every parent completion, expose final product aliases and publish a completion manifest. When terminal nodes are used, every task shall lead to a terminal and all terminal products shall be requested. Explicitly bound public inputs and outputs remain supported. Ordinary single-producer input slots shall still enforce their declared type and cardinality. A File Glob source may connect to a collection slot, whose concrete contract shall be validated when the consuming PF runs.}
+
+\subsection{Snakemake backend}
+Snakemake is appropriate because the graph represents file dependencies, rather than a stream of in-memory Python objects. Its rule scheduling, parallel execution, directory outputs, resources and incomplete-output recovery provide the required primitives. The server remains responsible for Git resolution, semantic validation, global scheduling, security, persistence and user-facing state. The Snakemake version and any monitoring adapter shall be explicitly supported and integration-tested; the stable documentation is referenced at the end of this document.
+
+\req{ENG-01}{The compiler shall bind registered data, topologically validate the task graph, allocate canonical output paths and produce the Snakefile, execution plan, task configs, node-to-rule mapping and requested targets. Identical frozen inputs shall yield equivalent plans. Rules shall be generated only from trusted compiler templates, never user-supplied Python or shell source.}
+\req{ENG-02}{Each reachable PF task shall correspond to a concrete rule/job. Trusted compiler-generated auxiliary rules may assemble manifests and publish result indexes; these are not user PFs and are excluded from leaf progress counts. Every slot shall use Snakemake directory semantics. Generated collections shall contain an explicit manifest in the owned output directory. Downstream jobs shall not start until every directly connected parent PF has completed successfully. Independent branches may run concurrently subject to resource limits. Downstream jobs shall depend on all parent completion receipts, not only the payloads they consume. Each rule shall also declare its durable completion receipt as an output; consumers shall depend on upstream receipts as well as payloads. The recovery pass shall remove invalid receipts and associated incomplete outputs before invoking the engine. Source inputs and all published final targets shall be tracked.}
+\req{ENG-03}{Each job shall invoke a trusted task runner which executes the PF with its dedicated Python interpreter and argument array, stages and validates output, captures stdout/stderr, records attempts and publishes completion receipts. Snakemake shell quoting, where required, shall be controlled by the compiler; graph values shall not be concatenated into executable shell code.}
+\req{ENG-04}{Each run shall execute with its own working directory and Snakemake metadata. The server shall perform a dry run before starting execution; compiler/engine validation errors shall be retained with logs. The actual engine command shall include per-run CPU and memory budgets and incomplete-output recovery. Snakemake shall not be embedded in the API process.}
+\begin{lstlisting}[language=bash]
+snakemake --snakefile /data/pipeline/runs/RUN/Snakefile \
+    --directory /data/pipeline/runs/RUN \
+    --cores 8 --resources mem_mb=16384 \
+    --rerun-incomplete
+\end{lstlisting}
+\req{ENG-05}{A trusted engine monitoring adapter shall report job lifecycle information using a supported Snakemake integration. Durable task-runner receipts, process termination status and artifact checks shall be the authority for task completion; no correctness decision shall rely solely on parsing human-readable engine output.}
+\req{ENG-06}{For targeted re-execution the server shall allow a selected task to be forced, invalidate its affected downstream receipts and published result aliases, and rebuild the necessary dependency closure. Partial execution shall use explicitly selected targets with the same validation, storage and provenance guarantees. No shared cross-run output cache is required.}
+
+\section{Data management and filesystem isolation}
+\subsection{Storage layout}
+\begin{lstlisting}
+ROOT/
+    .server.lock
+    database/pipeline.sqlite
+    repositories/
+        REPOSITORY_ID/COMMIT_ID/INSTALLATION_ID/
+            source/
+            venv/
+            dependency-lock.json
+            environment.json
+    runs/
+        RUN_ID/
+            pipeline.json
+            dependency-lock.json
+            request.json
+            inputs.json
+            worker.json
+            plan.json
+            Snakefile
+            .snakemake/
+            inputs/INPUT_NAME/
+            tasks/PF_NAME_TASK_HASH/
+                SLOT_NAME/
+                    manifest.json
+                    image.fits
+                .nyx-receipt.json
+            .attempts/PF_NAME_TASK_HASH/ATTEMPT_ID/
+                config.json
+                work/
+                staging/
+            logs/
+                run-0001/
+                    state.json
+                    snakemake.log
+                tasks/PF_NAME_TASK_HASH/ATTEMPT_ID/
+                    state.json
+                    pf.log
+                    stdout.log
+                    stderr.log
+                    events.jsonl
+            results.json
+\end{lstlisting}
+The tree shows the principal run files; some are only created once execution begins or succeeds. Task directories use a sanitized PF name and a deterministic task identifier digest; the original task ID is preserved in the plan. Each Files slot occupies one named subdirectory containing its manifest and members. Local input snapshots use flat member names with collision suffixes. Older incompatible contracts require republication. The storage root is configurable and shall not be exposed as an unrestricted HTTP file server.
+
+\subsection{Datasets and artifacts}
+\req{DAT-01}{Datasets shall normally be produced and consumed by the PF graph itself, without prior registration. The server shall automatically register immutable built-in File Glob and Pipeline End contracts. File Glob shall accept an absolute server directory and relative glob pattern, discover files at execution time, sort by relative path, last modification time or file size (ascending or descending), optionally limit the number of files after sorting, and produce an ordered collection with a manifest. The default shall be ascending relative path with no limit. Paths shall be restricted to administrator-approved source roots, with traversal and symbolic links rejected. Legacy registered datasets and public input bindings shall remain supported for existing workflows.}
+\req{DAT-02}{File Glob shall record only a manifest of sorted original filenames at execution time, without copying, linking, reading or hashing source file content. The server shall validate approved roots, reject symlinks and overlapping server storage, and mount selected files read-only in consuming PF sandboxes. A completed reference manifest may be reused on resume while its original files remain available and unchanged; a new run or forced source re-execution shall rediscover files. External content is not frozen or hashed; if it changes, a new run or forced source re-execution is required. Legacy public input inventories shall be frozen at run submission and validated before resume. Strong content fingerprints shall be used to verify retained task products on publication, recovery, final verification and artifact access. Routine monitoring shall use completion receipts and product existence/type checks without rereading scientific payloads. File Glob shall report discovery, path registration and manifest verification progress.}
+\req{DAT-03}{Every run shall have a unique UUID and a private directory. Every task shall have its own product directory. Each attempt shall receive fresh private work and staging paths, outside the product directory. Intermediate products shall remain owned by their producer and shall be read-only for downstream consumers. Final results shall be published as server-managed aliases or a result index, without unnecessary copying. The server shall never change the process-global working directory.}
+\req{DAT-04}{PFs shall write only to their assigned scratch, staging outputs and attempt log/event locations. The server shall enforce a filesystem boundary at execution time using a supported Linux sandbox (e.g. bubblewrap or an equivalent mount-namespace implementation): repository and environment read-only; declared inputs read-only; only task-local assigned paths writable; no other run directories, server database or credentials accessible. A private temporary directory shall be provided. If the isolation backend is unavailable, production execution shall fail closed rather than silently fall back to unrestricted execution.}
+\req{DAT-05}{The task runner shall validate output existence, kind, extension, collection manifest completeness, allowed paths and absence of unexpected symlink escapes. A successful attempt shall publish staged outputs using atomic rename on the same filesystem and write a completion receipt last. Multi-output publication shall be considered complete only after the receipt is durable; recovery shall discard or quarantine partial publication before reuse. No downstream job shall use incomplete outputs.}
+\req{DAT-06}{The artifact index shall contain ID, logical slot, producer task, attempt, type, path relative to the run, size, optional hash, publication state and timestamps. API download shall use artifact IDs and safe resolved paths; directory and collection artifacts shall support listing and individual member retrieval. File downloads shall be streamed without loading large data into memory. Reference collections shall expose their manifest as an artifact, not download external files through run-relative member paths. No file may escape approved roots by symlink, traversal or race.}
+\req{DAT-07}{Disk space shall be checked before installation and execution, monitored during operation and reported through MQTT. Cleanup shall never remove active work, referenced installations or source datasets. Runs shall support retention, explicit deletion and optional removal of scratch only, while preserving logs, manifests and outputs until the selected policy removes them. Deletion shall be asynchronous, recoverable and auditable.}
+
+\section{Persistence and reproducibility}
+\subsection{SQLite data model}
+The implementation uses a local SQLite metadata store with short transactions and JSON records. Each record table below has an \code{id} primary key, \code{created_at}, \code{updated_at} and a JSON-valid \code{data} column. Logical fields are stored in the JSON record, not as separate relational columns.
+\begin{longtable}{@{}L{45mm}L{111mm}@{}}
+\toprule Table & Principal logical contents \\
+\midrule\endfirsthead
+\toprule Table & Principal logical contents \\
+\midrule\endhead
+\code{catalogs} & Catalogue origin, cached entries and refresh metadata. \\
+\code{repositories} & Repository identity and canonical origin. \\
+\code{installations} & Repository ID, commit, installed PF descriptor, interpreter, entry path, dependency bindings, environment identity and state. \\
+\code{operations} & Asynchronous operation identity, state, result or error. \\
+\code{pipelines} & Workflow metadata, draft graph, revision, archive state and version high-water mark. \\
+\code{pipeline_versions} & Published graph, resolved expansion, version and dependency lock. \\
+\code{datasets} & Legacy registered source root and inventory. \\
+\code{runs} & Version ID, frozen request, resource budget, targets, priority, state, scheduled time, attempt and worker identity. \\
+\code{requests} & Persistent mutation receipts for correlated MQTT requests. \\
+\path{installation_references} & Relational owner type, owner ID and installation ID, with a composite primary key and restricted deletion of referenced installations. \\
+\code{schema_version} & Applied database migration numbers. \\
+\bottomrule
+\end{longtable}
+Task attempts, logs, completion receipts and artifact inventories are filesystem-backed or derived from the run plan; they are not independent relational tables. The database migration removes obsolete composite metadata and its affected dependencies, published versions and runs transactionally, repairs affected drafts, and preserves scientific files. A live affected worker blocks that migration. Files-only transport does not itself delete database records.
+
+\req{DB-01}{The database shall use foreign keys, unique constraints, WAL mode, a busy timeout, short transactions and versioned schema migrations. Writes shall be owned by the server, not PFs. SQLite shall reside on a supported local filesystem. Startup shall acquire an exclusive scheduler instance lock to prevent duplicate execution ownership.}
+\req{DB-02}{A published pipeline version and a run dependency snapshot shall never be edited in place. A pipeline may be archived without deleting historical versions or results. Foreign keys and explicit reference tables shall prevent removal of required PF installations. Draft saves shall not modify already submitted runs.}
+\req{DB-03}{State transitions, queue admission, resource reservations and idempotent request registration shall be transactional. File and database commits shall be reconciled after interruption by inspecting durable manifests, worker receipts and operation state. Database failure shall not silently produce a successful run.}
+\req{DB-04}{Administrative backup and restore shall cover SQLite using its supported backup mechanism, immutable installation metadata, pipeline versions, run manifests and required filesystem artifacts. A documented consistent backup procedure and restore verification shall be delivered. Server infrastructure credentials shall be managed outside the database. Workflow environment values are part of versioned configuration and must be protected in backups.}
+
+\subsection{Run manifest}
+\req{DB-05}{A run shall preserve its exact pipeline version and graph digest, original and expanded graphs, transitive dependency lock, Git origins and full commits, PF versions, Python interpreter and installed dependency fingerprints, SDK/server/Snakemake versions, effective parameter values, input inventory, output mapping, resource budgets, environment policy, timestamps, attempt history and final status. Human-readable exports shall be available.}
+\req{DB-06}{Reproducibility shall mean that the system can identify and reuse the exact retained source, environment and input snapshot. Restoration from Git alone is insufficient to guarantee identical binary packages or numerical output. If an exact environment or dataset cannot be restored, the server shall report this explicitly and refuse exact resume. External data sources and nondeterministic algorithms shall be recorded where declared by PFs.}
+
+\section{Run scheduling and lifecycle}
+\subsection{States and operations}
+\begin{tabularx}{\textwidth}{@{}L{40mm}Y@{}}
+\toprule
+Run state & Meaning \\
+\midrule
+CREATED / VALIDATING & Run ID allocated; graph and bindings being checked. \\
+SCHEDULED & Valid and waiting for its requested UTC execution time. \\
+QUEUED & Valid and awaiting resource admission. \\
+PREPARING & Reservation acquired; workspace and dry run being prepared. \\
+RUNNING & Engine active; tasks may execute concurrently. \\
+CANCELLING & Cancellation accepted; process tree being terminated. \\
+SUCCEEDED & Engine completed and all requested outputs are verified. \\
+FAILED & Validation, preparation, engine or required task failed. \\
+CANCELLED & Cancellation completed; no live processes remain. \\
+INTERRUPTED & Execution lost or stopped unexpectedly; recovery required. \\
+\bottomrule
+\end{tabularx}
+
+\req{RUN-01}{The server shall maintain a persistent FIFO queue within each priority level, with configurable maximum concurrent runs and total CPU/memory allocation. Submission shall return a run identifier immediately, with no long-lived execution request. A request exceeding total configured capacity shall be rejected rather than queued indefinitely.}\par
+\req{RUN-09}{A run may be submitted with a future timezone-aware execution timestamp. The server shall persist the normalized UTC timestamp, retain the frozen input bindings and admit the run no earlier than the requested time, subject to available resources. Scheduled runs shall survive server restart, including overdue requests, and shall not reserve resources until admitted. Cancellation before admission shall prevent execution. Resume, retry and restart shall request immediate admission. Restart submits a new run without the original schedule.}
+\subsection{Scheduled submission}
+The normal \code{runs.create_run} operation accepts an optional \code{scheduled_at} field in its body. A timestamp must be ISO 8601 with a time-zone offset and strictly in the future at submission; the server normalizes it to UTC. The client presents Run now / Run later, uses its local date-time control and converts the selected local instant to an absolute timestamp. The displayed time zone does not change server scheduling semantics. The version, resources, environment bindings and legacy input snapshots are resolved at submission; File Glob discovers its files when executed, not at scheduling time. Overdue scheduled runs become queued on the next scheduler pass; actual start depends on resource admission. No recurring schedule is implied.
+
+\req{RUN-02}{Every executable PF shall declare default CPU threads and memory demand. GPU scheduling is not implemented. The scheduler shall reserve a per-run budget and Snakemake shall enforce the corresponding internal scheduling limits. Global reservations shall not exceed configured totals. A PF shall receive actual allocated threads, with common numerical library thread settings configured consistently. GPU support is outside the current scheduling contract.}
+\req{RUN-03}{Resource declarations are scheduling estimates, not physical memory guarantees. Production Linux deployments shall enforce run-level CPU/memory/process limits with cgroups or equivalent supported controls, and shall distinguish resource-limit termination from normal scientific failure. Hard resource enforcement remains a deployment acceptance requirement, not an implemented scheduler guarantee.}
+\req{RUN-04}{The execution supervisor shall start a separate worker per run which owns Snakemake, its process group, durable engine logs and terminal receipts. The worker shall not depend on an MQTT request or client lifetime. It shall publish process identity including PID, boot identity and process-start identity or an equivalent service-manager handle. The server shall reconcile queue, allocations and workers after restart, attach to active workers where supported, and mark lost workers INTERRUPTED only after verifying termination. PID alone shall never authorize signalling a process.}
+\req{RUN-05}{Cancellation shall be idempotent. Scheduled and queued runs shall cancel without starting; active runs shall receive graceful termination followed by bounded escalation to the verified process group/cgroup. Resource reservations shall be released only after all managed descendants terminate. A cancellation racing with normal completion shall be resolved atomically to one terminal outcome.}
+\req{RUN-06}{Resume shall continue an INTERRUPTED or CANCELLED run in its existing workspace with the original input bindings and installations. For referenced inputs, only the inventory is frozen; external data shall be kept unchanged by the data owner. Retry shall do the same for FAILED runs with a new attempt counter. Both shall revalidate inputs, repair partial outputs, preserve historical logs and reuse only valid completed outputs. Restart shall create a fresh run UUID and workspace using the same frozen version and explicitly supplied or reused input bindings. Terminal successful runs shall not be silently mutated; an explicit forced rerun shall create a separately recorded attempt with affected outputs invalidated and their earlier artifact metadata retained. Earlier payload bytes may be replaced unless a retention snapshot was requested.}
+\req{RUN-07}{Task states shall include PENDING, READY, RUNNING, SUCCEEDED, FAILED, SKIPPED, CANCELLED and INTERRUPTED. A downstream task blocked by failure shall record the blocking task. Independent branches may finish according to an explicit fail-fast or keep-going run policy.}
+\req{RUN-08}{The server shall provide dry-run, selected-target execution and forced re-execution of selected task and affected descendants. A forced operation shall not run concurrently with another attempt of the same run. Pause/resume of live processes is not required; resume means starting a new engine attempt from verified persisted outputs.}
+
+\section{Logging, events and monitoring}
+\req{LOG-01}{The server shall use standard Python logging. Every run shall have an execution log, per-engine-attempt log, and separate PF attempt log, stdout, stderr and structured event spool. PF logs shall be directed explicitly to the run's dedicated directory by the task runner, including errors raised before SDK initialization. Logs shall be append-only for an attempt and shall never be overwritten by a retry.}
+\req{LOG-02}{Events shall use UTC timestamps, severity, type, run ID, hierarchical task ID, PF and installation identity, attempt and message. A progress event shall include a numeric percentage in [0,100] and may include a unit, current/total count and stage. SDK progress shall be optional; absence shall be reported as unknown, not fabricated.}
+\begin{lstlisting}
+{
+    "schema_version": 1,
+    "timestamp": "2026-12-10T22:15:43.125Z",
+    "run_id": "550e8400-e29b-41d4-a716-446655440000",
+    "task_id": "reduction/calibrate/bias",
+    "attempt": 1,
+    "pf": "master_bias",
+    "installation_id": "ins-calibration-01",
+    "level": "INFO",
+    "event": "task.progress",
+    "progress": 42.5,
+    "message": "Combining bias frames."
+}
+\end{lstlisting}
+\req{LOG-03}{Each task attempt shall have its own event spool, written by a single task-side logger or synchronized SDK handler. A single server-side aggregator shall merge durable spool records into the run event stream, assign monotonic stream IDs, persist ingestion cursors and deduplicate on source record identity after restart. Malformed or truncated records shall be quarantined and reported. State transitions and terminal receipts shall remain recoverable even if real-time delivery is interrupted.}
+\req{LOG-04}{The MQTT interface shall expose log inventories, bounded tail reads and bounded file chunks. Cursor-based log reads and recoverable event notifications shall permit resynchronization; expired cursors shall return an explicit diagnostic. Slow clients shall not block workers or the aggregator. Logs and events shall not expose credentials; authenticated access and configured retention shall apply.}
+\req{LOG-05}{Run progress shall count completed required executable leaves over the required leaf total. The server shall expose succeeded/failed/skipped counts separately and shall not equate percentage with elapsed or remaining wall time. Terminal failure shall not be shown as successful 100 percent completion.}
+\req{LOG-06}{Logging failure, disk exhaustion, malformed PF progress and engine monitoring failure shall be observable. Critical persistence failures shall fail or interrupt the affected run safely; optional progress reporting failure shall not by itself invalidate correct scientific output.}
+
+\section{MQTT protocol and client contract}
+\subsection{General conventions}
+\req{API-01}{All application communication between clients and the server shall use Nyx MQTT. No HTTP application listener, REST routes, CORS or bearer-token subsystem shall be required. The request/reply contract shall use versioned JSON envelopes, explicit named operations and typed arguments. Large files shall remain on disk; bounded file chunks shall be used for small interactive downloads. The official Git and catalogue services may still be accessed by the server using their native protocols.}
+\req{API-02}{The existing MQTT broker shall authenticate users and enforce topic ACLs. The server shall validate the role implied by each request topic against an explicit operation allowlist. Reader, operator and administrator operations shall be separated; only trusted administrators may install executable code. Client and request identifiers are correlation identifiers, not credentials. The broker shall prevent unauthorized publishing to reply and event topics. The reference ACL permits reply reads within a trusted realm; principal-specific confidentiality requires broker-side identity binding not exposed by the current host plugin.}
+\req{API-03}{Every request shall contain the protocol version, client ID, request ID, operation, arguments, issue and expiry times in UTC epoch milliseconds. Replies shall contain the matching IDs, a boolean success indicator and either a result or a structured error. Long operations shall return persistent operation or run IDs. Mutating requests shall reserve a durable receipt before execution and return the same stored result for duplicates. An interrupted receipt shall produce an explicit indeterminate outcome rather than blindly executing again.}
+\req{API-04}{The server shall publish non-retained presence heartbeats, and clients shall query authoritative run, task, operation and log snapshots through MQTT. Monitoring shall resume after reconnect without issuing new mutation requests implicitly. Durable event replay and cursor-based logs remain acceptance requirements. The Nyx polling loop shall not block on operations or scientific computations.}
+\req{API-05}{The application shall support concurrent clients using unique client and request identities. Replies shall be routed to the originating client topic and matched by both identifiers. Draft updates shall require the expected revision. A stale revision shall be rejected without changing the saved workflow.}
+\req{API-06}{Requests shall be bounded in size and lifetime. Command topics shall not carry retained messages; the broker shall enforce that policy where possible. The native Nyx callback does not expose a retained-message flag, so expiration and durable duplicate protection shall additionally limit replay. No pending mutation shall be automatically reissued under a fresh identity after disconnect.}
+
+\subsection{Topic namespace and messages}
+\begin{lstlisting}
+nyx/pipeline/<device>/request/<role>/<client_id>/<request_id>
+nyx/pipeline/<device>/reply/<client_id>/<request_id>
+nyx/pipeline/<device>/events
+\end{lstlisting}
+The device identifier defaults to \code{PIPELINE_SERVER}. Each instance of Nyx Lab chooses a random application client UUID and each operation chooses a separate request UUID. The client subscribes to its own reply wildcard and the shared heartbeat topic. The server subscribes to its request wildcard and republishes heartbeats every two seconds. A successful information probe is required before enabling controls. Clients re-subscribe after broker reconnection. Broker connectivity and server availability are distinct states. The addon shall derive broker connectivity from the existing Nyx Lab store, without duplicating its connection indicator or instructions. The host MQTT provider shall be obtained through the application injection context, and its UUID provider used for request correlation. The addon shall subscribe when opened after the host has connected, remain subscribed while cached, and remove only its own callbacks on unmount. An initialization or subscription failure shall be reported as a diagnostic rather than a broker disconnection. The server uses a bounded serialized dispatcher and separate execution workers; long Git installation and scientific tasks remain asynchronous.
+
+\begin{lstlisting}
+{
+    "protocol": 1,
+    "client_id": "lab-a",
+    "request_id": "req-a",
+    "operation": "pipelines.update_pipeline",
+    "arguments": {
+        "pipeline_id": "PIPELINE",
+        "body": {"draft": {}, "draft_revision": 3}
+    },
+    "issued_at": 1797098400000,
+    "expires_at": 1797098420000
+}
+\end{lstlisting}
+Example error (the request IDs must be echoed):
+\begin{lstlisting}
+{
+    "protocol": 1,
+    "client_id": "lab-a",
+    "request_id": "req-a",
+    "ok": false,
+    "error": {
+        "code": "CONFLICT",
+        "message": "Draft revision conflict"
+    }
+}
+\end{lstlisting}
+The source-level protocol registry defines the argument names and roles of all implemented operations. The following inventory replaces the previous endpoint list. Operations shall preserve the same resource semantics and canonical graph/data contracts. Dependency approval, explicit version migration, cursor logs and durable event replay remain mandatory where required by other sections; any missing implementation is an acceptance gap, not an implicit removal from scope.
+
+\subsection{Delivery, errors and limits}
+The wire protocol number is 1. A request is limited to 1 MiB and a maximum lifetime of 60 seconds; timestamps may be at most five seconds ahead of server time. Clients must generate current epoch millisecond values. Server replies use QoS 1; presence heartbeats use QoS 0. The host addon retries the identical immutable request envelope until its deadline; MQTT delivery quality is not an exactly-once application guarantee. Mutating receipts are keyed by both client and request ID. Reader requests are not persisted. A timeout does not imply cancellation. An indeterminate outcome requires inspection of the server state before deliberate resubmission.
+
+Error codes include \code{INVALID_REQUEST}, \code{NOT_FOUND}, \code{FORBIDDEN}, \code{CONFLICT}, \code{INTERNAL_ERROR}, \code{INDETERMINATE} and \code{RESPONSE_TOO_LARGE}. Client-local errors include \code{DISCONNECTED} and \code{TIMEOUT}. The broker must not retain command messages; stale retained messages must be cleared. Use the existing Nyx MQTT provider, preserve its callbacks and remove only addon-owned subscriptions on unmount.
+
+Log reads return bounded tails; artifact chunks are at most 256 KiB and carry base64 data, offsets and revision information. The client checks continuity and revision and assembles at most 128 MiB in memory. Larger files remain server-side. The supplied ACL is realm-scoped, not a per-client confidentiality guarantee. A broker-side authenticated identity and ACL remain mandatory.
+
+\subsection{Named operation inventory}
+\begin{longtable}{@{}L{68mm}@{\hspace{3pt}}L{16mm}@{\hspace{3pt}}L{72mm}@{}}
+\toprule Operation & Role & Arguments (excluding service) \\
+\midrule\endfirsthead
+\toprule Operation & Role & Arguments \\
+\midrule\endhead
+\path{catalogs.create_catalog} & admin & \path{body} \\
+\path{catalogs.delete_catalog} & admin & \path{catalog_id} \\
+\path{catalogs.list_catalogs} & reader & \path{offset = 0, limit = 1000} \\
+\path{catalogs.list_entries} & reader & \path{catalog_id, offset = 0, limit = 1000, search = ''} \\
+\path{catalogs.refresh_catalog} & admin & \path{catalog_id} \\
+\path{datasets.create_dataset} & admin & \path{body} \\
+\path{datasets.delete_dataset} & admin & \path{dataset_id} \\
+\path{datasets.get_dataset} & reader & \path{dataset_id} \\
+\path{datasets.list_datasets} & reader & \path{offset = 0, limit = 1000} \\
+\path{datasets.list_files} & reader & \path{dataset_id, offset = 0, limit = 1000, search = ''} \\
+\path{datasets.refresh_dataset} & admin & \path{dataset_id} \\
+\path{pfs.get_dependencies} & reader & \path{installation_id, pf} \\
+\path{pfs.get_pf} & reader & \path{installation_id, pf} \\
+\path{pfs.list_pfs} & reader & \path{offset = 0, limit = 1000, search = '', include_uninstalled = False} \\
+\path{pipelines.add_pf} & operator & \path{body} \\
+\path{pipelines.compile_version} & operator & \path{pipeline_id, version, body} \\
+\path{pipelines.create_pipeline} & operator & \path{body} \\
+\path{pipelines.create_version} & operator & \path{pipeline_id, body} \\
+\path{pipelines.archive_pipeline} & admin & \path{pipeline_id} \\
+\path{pipelines.restore_pipeline} & admin & \path{pipeline_id} \\
+\path{pipelines.purge_pipeline} & admin & \path{pipeline_id} \\
+\path{pipelines.delete_version} & admin & \path{pipeline_id, version} \\
+\path{pipelines.delete_pipeline} & admin & \path{pipeline_id} \\
+\path{pipelines.export_version} & reader & \path{pipeline_id, version} \\
+\path{pipelines.get_pipeline} & reader & \path{pipeline_id} \\
+\path{pipelines.get_version} & reader & \path{pipeline_id, version} \\
+\path{pipelines.import_pipeline} & operator & \path{body} \\
+\path{pipelines.list_pipelines} & reader & \path{offset = 0, limit = 1000, search = '', summary = False} \\
+\path{pipelines.list_versions} & reader & \path{pipeline_id, offset = 0, limit = 1000} \\
+\path{pipelines.update_pipeline} & operator & \path{pipeline_id, body} \\
+\path{pipelines.validate_pipeline} & reader & \path{body} \\
+\path{repositories.cancel_operation} & admin & \path{operation_id} \\
+\path{repositories.create_repository} & admin & \path{body} \\
+\path{repositories.create_revision} & admin & \path{body, repository_id = None} \\
+\path{repositories.delete_installation} & admin & \path{installation_id} \\
+\path{repositories.delete_repository} & admin & \path{repository_id} \\
+\path{repositories.get_dependencies} & reader & \path{installation_id} \\
+\path{repositories.get_installation} & reader & \path{installation_id} \\
+\path{repositories.get_operation} & reader & \path{operation_id} \\
+\path{repositories.get_operation_logs} & reader & \path{operation_id, tail = 65536} \\
+\path{repositories.get_repository} & reader & \path{repository_id} \\
+\path{repositories.list_pfs} & reader & \path{installation_id} \\
+\path{repositories.list_refs} & admin & \path{repository_id = None, URL = None} \\
+\path{repositories.list_repositories} & reader & \path{offset = 0, limit = 1000} \\
+\path{repositories.list_revisions} & reader & \path{repository_id} \\
+\path{runs.cancel_run} & operator & \path{run_id} \\
+\path{runs.create_run} & operator & \path{body} \\
+\path{runs.delete_run} & admin & \path{run_id, delete_data = True} \\
+\path{runs.download_artifact} & reader & \path{run_id, artifact_id, member = None, offset = 0, size = 262144, revision = None} \\
+\path{runs.force_run} & operator & \path{run_id, body} \\
+\path{runs.get_artifact} & reader & \path{run_id, artifact_id} \\
+\path{runs.get_graph} & reader & \path{run_id, expanded = False} \\
+\path{runs.get_log} & reader & \path{run_id, log_id, tail = 65536} \\
+\path{runs.get_manifest} & reader & \path{run_id} \\
+\path{runs.get_run} & reader & \path{run_id} \\
+\path{runs.get_workflow} & reader & \path{run_id} \\
+\path{runs.list_artifacts} & reader & \path{run_id} \\
+\path{runs.list_logs} & reader & \path{run_id} \\
+\path{runs.list_runs} & reader & \path{offset = 0, limit = 1000, search = ''} \\
+\path{runs.list_tasks} & reader & \path{run_id} \\
+\path{runs.restart_run} & operator & \path{run_id} \\
+\path{runs.resume_run} & operator & \path{run_id} \\
+\path{runs.retry_run} & operator & \path{run_id} \\
+\path{system.get_health} & reader & \path{} \\
+\path{system.get_info} & reader & \path{} \\
+\path{system.get_resources} & reader & \path{} \\
+\path{system.get_status} & reader & \path{} \\
+\bottomrule
+\end{longtable}
+
+Artifact reads shall accept an offset and a chunk size no larger than 256 KiB. Responses shall include the base64 data, offset, actual size, total size, filename and a revision identity. Clients shall refuse mismatched revisions, offsets and sizes. The first client implementation limits in-memory downloads to 128 MiB; larger scientific products remain in the run workspace and shall not be sent as one MQTT message. The initial maximum JSON message size is 1 MiB; broker limits shall be configured accordingly.
+
+\subsection{Nyx Lab graphical client}
+\req{UI-01}{The API shall expose enough metadata to generate a Node-RED-style palette grouped by category, searchable by name/keywords, with exact installed versions selectable and only the semantic version shown in the palette. Slots shall expose label, type, extensions, scientific product and cardinality. Parameter constraints shall allow automatic generation of text, numeric, enum and boolean controls.}
+\req{UI-02}{The graph API shall preserve positions and labels, support validation of an unsaved graph, and expose diagnostics at node/slot level. Run inspection shall expose the validated task graph and execution states. The client shall not need to parse Snakefiles or Git repository source.}
+\req{UI-03}{The client shall implement an official catalogue browser, repository URL/ref installer, dependency approval and tree viewer, version migration, legacy dataset binding support, run dashboard, per-task log viewer and artifact browser using the documented MQTT operations alone.}
+
+\req{UI-04}{The client shall be an independently buildable Vue 3 addon under \code{client/}, using the official Nyx webpack plugin, the Nyx Lab configuration store, and the \code{init} and \code{start} lifecycle of the official Nyx Assistant addon. View-owned resources shall be released through Vue lifecycle hooks. It shall register an application panel and a configuration panel. Existing Nyx Lab styling and Vue Flow 2 (\code{@xyflow/vue}, requiring host Vue 3.5.27 or newer) shall be reused rather than creating a separate desktop application.}
+\req{UI-05}{The client shall serialize the canonical graph schema, preserve installed PF identities, slots, parameters and layout, and use server-side validation as authoritative. It shall expose external input aliases and final output aliases, preserve optimistic draft revisions and distinguish immutable published versions from editable drafts.}
+\req{UI-06}{The client shall list runs in descending submission order and offer confirmed administrator-authorized deletion of terminal runs and their private data, never source files. The client shall normally execute self-contained graphs using File Glob and Pipeline End, without a separate dataset registration tab. For legacy public inputs it shall support dataset bindings. It shall select resource budgets and output targets only when no Pipeline End is present, preview the workflow, submit runs, show submission and first worker-start timestamps in local time, show task states, live progress and logs, select the engine log on failure, and support permitted cancellation, retry, resume and restart actions. It shall retrieve verified products through broker-authorized MQTT operations.}
+\req{UI-07}{The addon shall obtain the existing host MQTT service using \code{inject('mqtt')}. It shall not create a Paho client, manage broker URLs or credentials, call the host connection/update functions, or clear shared callbacks. It shall register and remove only its own connection and message callbacks, subscribe on mount or connection, restore subscriptions on reconnect, and unsubscribe its own topics on unmount or when switching the configured Pipeline device. The configuration panel shall select only the Pipeline device identifier. An offline interface shall disable server-dependent operations and preserve cached drafts.}
+\req{UI-08}{The addon shall be built and loaded in a supported Nyx Lab release and tested from repository installation through workflow authoring, publishing, execution and artifact retrieval. Validation shall include incompatible ports, draft conflicts, dynamic native slots, failed runs, disconnect/reconnect, authentication and multiple independent runs.}
+
+\req{UI-09}{The build shall emit the Nyx Lab manifest and script with the official Webpack plugin. Publication shall include \code{package.json}, \code{index.js}, \code{README.md} and any generated assets. The generated manifest shall name the addon \code{nyx-pipeline}, identify the script as \code{index.js}, and specify the global entry \code{addon_nyx_pipeline}. The deployment procedure shall verify both public files against the local build and document the host cache behavior.}
+
+\req{UI-11}{The client shall use the native Nyx Lab components and Bootstrap 6 alpha 2 patterns, including form-field and form-label, native grid and stack spacing, NavTabs, Splitter and the host date-time control. Scheduled launch shall preserve the same form spacing and labels as immediate launch. Custom styling shall be limited to integration and layout needs.}
+\req{UI-12}{The public addon function \code{addPF} shall accept a descriptor object or JSON string, or an envelope with optional parameters and installation ID. It shall open a modal to choose or create a workflow without requiring the Pipeline panel to be active. A missing PF may be inserted as a pending node, visibly distinguished in the editor. The function shall not install code or publish a workflow. It returns null on cancellation or the pipeline ID, node ID, installation flag and draft revision on successful insertion.}
+\req{UI-10}{The client shall keep native tab spacing consistent with the toolbar. Automatic read-only refresh shall not disable foreground controls, dismiss existing notifications or overwrite a newer foreground result. General notifications shall appear below panel content, outside scrollable regions; field-level validation may remain next to its associated control.}
+
+\section{Nyx software device}
+\req{NYX-01}{The server shall integrate the Python library distributed as \code{nyx-node} and use its supported \code{NyxNode} lifecycle and MQTT callback interfaces. Each server shall expose a unique configurable software-device identity, provisionally \code{PIPELINE_SERVER}. The native polling loop shall run independently of request dispatch and processing. The selected library version shall be pinned and tested against a real broker.}
+\req{NYX-02}{All graph authoring, repository management, dataset registration, execution control and status queries shall be available via the named MQTT protocol. Generic Nyx device telemetry vectors shall remain an acceptance requirement for independent Nyx instrumentation clients; they shall not be used as shared mutable command targets by the Pipeline addon.}
+\begin{longtable}{@{}L{43mm}@{\hspace{4pt}}L{22mm}@{\hspace{4pt}}L{91mm}@{}}
+\toprule Vector & Type/access & Properties \\
+\midrule\endfirsthead
+\toprule Vector & Type/access & Properties \\
+\midrule\endhead
+\code{SERVER_INFO} & Text / RO & NAME, VERSION, MQTT\_PREFIX \\
+\code{SERVER_STATUS} & Text / RO & STATUS, LAST\_ERROR \\
+\code{RESOURCES} & Number / RO & CPU\_TOTAL, CPU\_FREE, RAM\_TOTAL, RAM\_FREE, DISK\_FREE (documented units; free CPU/RAM refers to unreserved capacity) \\
+\code{RUN_COUNTERS} & Number / RO & SCHEDULED, QUEUED, RUNNING, FAILED, SUCCEEDED \\
+\code{PF_COUNTERS} & Number / RO & AVAILABLE, INSTALLING \\
+\code{PIPELINE_COUNTERS} & Number / RO & AVAILABLE \\
+\code{RUN_SELECTION} & Text / RW & RUN\_ID (shared display selector; never a command target) \\
+\code{RUN_STATUS} & Text / RO & RUN\_ID, PIPELINE, STATE, CURRENT\_TASKS \\
+\code{RUN_PROGRESS} & Number / RO & COMPLETED, TOTAL, PERCENT \\
+\code{LAST_REQUEST} & Text / RO & REQUEST\_ID, RUN\_ID, RESULT, MESSAGE \\
+\bottomrule
+\end{longtable}
+\req{NYX-03}{Every control action shall be atomic and identify the complete target. Use the role, client and request topic namespace defined by API-01 through API-06. START, CANCEL, RESUME and RETRY shall be named operations using immutable pipeline versions and explicit run IDs.}
+\req{NYX-04}{Duplicate mutation deliveries shall be idempotent and all replies shall preserve correlation IDs. Command expiry and broker policy shall protect against retained-message replay. MQTT authentication, TLS where appropriate and topic ACLs shall be provided by the existing broker. No additional application bearer token shall be required.}
+\req{NYX-05}{The device shall report idle, busy, successful and failed states in operational snapshots. Broker loss shall not stop a run. Reconnection shall restore subscriptions, republish current presence and permit fresh snapshots for every concurrent run. Event publication shall be bounded and shall not block execution.}
+\req{NYX-06}{An acquisition device shall be able to trigger a pre-existing pipeline using a completed registered dataset. It shall use the same validated run command as Nyx Lab and must not infer readiness from partial data. Installation and administration shall require broker-authorized administrator request topics.}
+
+\section{Security and operational requirements}
+\req{SEC-01}{The service shall run without administrative OS privileges. Repository registration, trust approval and dependency installation shall be restricted to administrators. Remote Git and package installation constitute execution of untrusted code; official catalogue membership is not a security guarantee. Installer build hooks and descriptor discovery shall run in a restricted environment under a dedicated unprivileged identity or sandbox, with no access to server credentials, datasets or existing installations.}
+\req{SEC-02}{Repository and catalogue URLs shall be validated, with allowed schemes, host/network policy, redirect limits, timeouts, response size limits and explicit approval for private endpoints. Git option injection, unsafe protocols, hooks and unapproved submodules shall be blocked. Private credentials shall be passed via approved credential mechanisms, not stored in logs or exposed to PFs. Dependency downloads shall use approved indexes and network policy.}
+\req{SEC-03}{PF execution shall default to no network access; explicitly authorized PFs (e.g. remote catalogue queries) may declare network capability, subject to server policy. Access to secrets shall not be implicit. The sandbox shall constrain writable filesystem paths and process resources; a Python virtual environment is not a security boundary. Inputs and installed revisions shall remain protected from unauthorized writes.}
+\req{SEC-04}{The service shall validate all external JSON, path and identifier inputs; bound graph sizes, nesting depth, file listing sizes, log reads, event rates and operation timeouts; sanitize diagnostics; and prevent path traversal, symlink escape and shell injection. Client-supplied path strings shall not be used as filesystem authority.}\par
+\req{SEC-05}{The server shall provide an audit trail for administrative installation, approval, migration, deletion, execution commands and authorization failures, with principal, time, action and target. Logs shall not include MQTT or Git credentials. A documented policy shall govern access, retention and backup.}
+\req{SEC-06}{The workflow editor shall support direct creation, editing and deletion of named environment values at pipeline scope, with optional per-node overrides. No private secret directory or manually provisioned secret file shall be required. Variables shall be persisted in the ordinary versioned graph and frozen run configuration, propagated to executable tasks, and passed through their process environment, not literal command-line arguments. Workflow bindings override global defaults; local node bindings take precedence. Reserved runtime-managed variables shall be protected. Values shall be masked in the editor by default but shall be treated as potentially sensitive plaintext in MQTT messages, database records, manifests and complete workflow exports. Secure broker transport, broker ACLs and protected storage are deployment requirements. The application does not implement a credential vault or encryption at rest.}
+
+\req{SEC-07}{The Nyx Lab addon shall expose an editable global environment-variable table below its device setting. Both shall use the native Nyx Lab configuration store and its persist and rollback actions, without a separate Save button. The active profile's global values shall be supplied as optional run defaults at launch and compilation preview, validated by the server, and frozen with each run. Published workflow and node bindings shall override global defaults. Concurrent clients may use independent defaults; existing runs and published definitions shall not be changed. Retry, resume and restart shall retain the original run defaults. Global values shall be masked by default but are plaintext in the host configuration and its exports, MQTT messages, and existing run storage. No credential files or additional shared server settings shall be required.}
+
+\req{UI-14}{The workflow palette shall have a fixed width on desktop layouts. The addon shall use the host's native Splitter between the graph and inspector, and native NavTabs in card mode for the catalogue and Git installation form. Selecting a catalogue entry shall activate the installation tab with the Git URL and reference prefilled. The application and addon configuration containers shall use the host's p-5 spacing utility.}
+
+\req{UI-15}{The addon shall register an asynchronous \code{addPF} function through the Nyx Lab addon API. It shall accept the PF descriptor JSON, present a modal to choose an existing workflow or create a new workflow, and append a node to its editable draft without installing or executing code. A missing installation shall retain its descriptor, slots and parameters, be visibly marked as not installed, and prevent publication until resolved. A unique exact ready descriptor may be resolved automatically; ambiguous installations shall require explicit selection. All slots use Files; the native slot type selector shall not be shown.}
+
+\section{Implementation and delivery}
+\subsection{Source organization}
+\begin{lstlisting}
+nyx_pipeline/       # Server, MQTT RPC, scheduling and storage
+sdk/                # Independently installable PF SDK
+client/             # Nyx Lab addon (Vue 3, Bootstrap 6 alpha 2)
+catalogue/          # Public catalogue and hosting configuration
+schemas/            # JSON contracts
+deployment/         # Server configuration, service and broker ACL
+.github/workflows/  # Package build and source checks
+README.md
+LICENSE
+pyproject.toml
+docs/
+    specification.tex
+    specification.pdf
+\end{lstlisting}
+The repository is distributed under GPL-3.0-only. Separate PF repositories are not part of this source distribution. The specification contains illustrative descriptor and workflow examples; no example or test directory is required in the archive.
+
+\req{IMP-01}{The structure above documents the development layout and does not require empty modules. Python packages and ordinary modules shall use the Nyx prefix; special Python files such as \code{__init__.py} and \code{__main__.py} retain their standard names. Implementation shall use clear module names, explicit qualified imports, readable control flow, documented public contracts, complete function/method docstrings and four-space indentation. Every function and method shall be preceded by a separator ending at column 120; long logical steps shall be grouped using uppercase section boxes ending at column 120, with blank lines separating comments from code. Avoid unnecessary abstractions and dependencies. The SDK shall be distributable independently of the server.}
+\req{IMP-02}{Expected dependencies are Pydantic, Snakemake, nyx-node and the Python standard library (including sqlite3, logging, pathlib, subprocess, asyncio, graphlib, uuid and hashlib). Git and the supported Linux isolation/resource backend are system dependencies. Scientific libraries shall belong to PF repositories, not to the server core. No Redis, Celery, SQLAlchemy or Kubernetes is required.}
+\req{IMP-03}{Configuration shall be documented and validated at startup: storage roots, database, MQTT broker address, credentials, device identity and ACL settings, allowed Git origins and credentials, catalogue URLs, resource limits, sandbox policy, queue and timeout settings, retention, log levels and supported executable environments. Secrets shall be supplied via protected configuration or environment/credential files.}
+\subsection{Server configuration contract}
+The canonical schema is \code{schemas/config.json}. The server rejects unknown configuration keys and normalizes storage roots. The following table lists the current configuration keys and defaults (machine-dependent defaults are computed locally).
+\begin{longtable}{@{}L{43mm}L{113mm}@{}}
+\toprule Key & Meaning and default \\
+\midrule\endfirsthead
+\toprule Key & Meaning and default \\
+\midrule\endhead
+\code{root} & Required storage root. \\
+\code{dataset_roots} & Approved source directories; empty list by default. \\
+\code{threads}, \code{mem_mb} & Total scheduling capacity; detected CPU count and physical memory in MiB. \\
+\code{max_runs} & Concurrent run limit; 2. \\
+\code{git_hosts} & Approved Git hosts; github.com and gitlab.com. \\
+\code{catalog_hosts} & Approved catalogue hosts; pfs.nyxlib.org. \\
+\code{local_repositories} & Local Git origins, false; permitted only in development mode. \\
+\code{development} & Explicit development mode, false. \\
+\code{sdk_path} & Optional local SDK source path, null. \\
+\code{snakemake} & Engine executable, snakemake. \\
+\code{sandbox} & Sandbox executable, bwrap. \\
+\code{allow_network} & Permit declared PF network access, false. \\
+\code{nyx_url} & MQTT URL, mqtt://127.0.0.1:1883. \\
+\code{nyx_device} & Unique device name, PIPELINE\_SERVER. \\
+\code{nyx_username}, \code{nyx_password} & Optional broker credentials, null. \\
+\bottomrule
+\end{longtable}
+Production configuration requires Linux and available Snakemake and sandbox executables. Availability of the binary alone does not establish that the kernel permits namespace creation; an actual sandbox execution is required for deployment validation. The explicit development mode is not a production security boundary.
+
+\req{IMP-04}{Delivery shall include installable packages, pinned tested dependencies, database migrations, versioned JSON Schemas, versioned MQTT protocol documentation, CLI for server startup/administrative initialization, a systemd deployment example, configuration template, backup/recovery instructions, and the compiled PDF of this specification. Example and test directories are not included in the source distribution.}
+\req{IMP-05}{A documented quick start shall demonstrate a complete workflow using the client or MQTT: start server, use File Glob and Pipeline End, install tagged repositories and dependencies as needed, publish graph, submit run, watch events, retrieve output, cancel/resume another run, and invoke an existing pipeline through Nyx. Every mandatory operation shall be implemented; no mock backend, unimplemented operation or manually edited generated Snakefile shall be required.}
+\req{IMP-06}{The distributed CI shall build the server and SDK and check Python source compilation. Full production acceptance requires a separately maintained integration suite with real Snakemake, SQLite, sandbox and MQTT broker. It is not implied by a successful package build.}
+
+\section{Verification and acceptance criteria}
+The following cases define external acceptance procedures, not results from an included test suite. Requirements for features not yet implemented remain explicit acceptance gaps.
+The following scenarios are minimum acceptance tests. Each shall produce a documented automated result; all mandatory requirements shall be traceable to tests or operational verification. A successful build alone does not constitute acceptance.
+
+\begin{longtable}{@{}L{15mm}@{\hspace{4pt}}L{84mm}@{\hspace{4pt}}L{57mm}@{}}
+\toprule ID & Test scenario & Expected outcome \\
+\midrule\endfirsthead
+\toprule ID & Test scenario & Expected outcome \\
+\midrule\endhead
+AT-01 & Install from branch, tag and exact commit; update a moving branch. & Full commits frozen; old installation unchanged. \\
+AT-02 & Fetch valid, invalid and unavailable catalogues. & Valid JSON cached; last valid catalogue and installed PFs remain usable. \\
+AT-03 & Install executable PFs with transitive external dependencies and two revisions of the same dependency. & Correct lock, deduplication, separate identities, dependency tree. \\
+AT-04 & Install missing dependency, mismatched repository ID, malformed descriptor, cycle and unapproved origin. & No usable partial installation; precise dependency-chain diagnostics. \\
+AT-05 & Interrupt installation and restart server; concurrent identical installation requests. & Recovery/cleanup; no duplicate ready installations. \\
+AT-06 & Run an executable PF from CLI without a server; inspect its descriptor. & Valid JSON description, deterministic outputs, correct exit codes and logs. \\
+AT-07 & Validate incompatible slots, product types, missing inputs, cardinalities, invalid parameters and graph cycles. & Structured diagnostics; execution rejected. \\
+AT-08 & Run the same executable PF twice with distinct parameters. & One Snakefile, unique task identities, correct public outputs, no collisions. \\
+AT-09 & Export a saved pipeline JSON and import it as a new draft. & Graph contract and layout preserved. \\
+AT-10 & Execute parallel branches and joins with file, directory and variable-size collection outputs. & Correct dependency order, collection manifests and expected outputs. \\
+AT-11 & Launch multiple pipelines exceeding global resource budget. & Excess runs queued; reservations respected; no data mixing. \\
+AT-12 & Run PFs attempting writes to another run, source data or repository; try path traversal and symlink escape. & Writes/access rejected by policy and sandbox; no external corruption. \\
+AT-13 & Fail PF after producing partial output; retry. & No partial result published; valid upstream products reused; logs retained. \\
+AT-14 & Cancel queued and running jobs, including child processes; resume. & Correct states; descendants terminated; resources released; valid outputs reused. \\
+AT-15 & Kill/restart server during active run; kill worker; reboot simulation with stale PID. & Reconciliation, no duplicate execution or invalid signalling, correct interruption state. \\
+AT-16 & Change an input or remove an environment before resume. & Exact resume rejected with diagnostic. \\
+AT-17 & Execute selected targets, force a task and rebuild affected descendants. & Correct closure, unaffected products preserved, stale outputs not exposed. \\
+AT-18 & Produce concurrent PF logs, stdout/stderr and events; disconnect and reconnect MQTT. & Per-attempt isolation, recoverable snapshots, no duplicate logical mutations or credential leaks. \\
+AT-19 & Test unauthorized install, run, deletion, artifact download and invalid credentials. & Structured FORBIDDEN reply or broker ACL rejection; no unauthorized action. \\
+AT-20 & Issue concurrent Nyx commands and duplicate request IDs; interrupt broker connectivity. & Atomic command targeting, idempotence, run continuity and reconnect state. \\
+AT-21 & Delete referenced installation, active run or registered source dataset. & Referenced/active objects protected; source files never implicitly deleted. \\
+AT-22 & Back up and restore database and retained storage. & Graphs, locks, run history, artifacts and references consistent. \\
+AT-23 & Use documented API alone to install, publish, run, monitor, download and migrate. & Complete functional server; no manual database or filesystem edits. \\
+AT-24 & Trigger low disk space, resource-limit termination and persistence failure. & Observable error, safe terminal/interrupted state, no false success. \\
+AT-25 & Verify official catalogue deployment contract. & Root HTTPS URL serves six-key JSON; local fixture verifies software before live DNS publication. \\
+\bottomrule
+\end{longtable}
+
+\section{Architectural decisions}
+The following decisions describe the current design baseline. Outstanding production acceptance requirements are identified separately.
+
+\begin{longtable}{@{}L{50mm}L{106mm}@{}}
+\toprule Topic & Decision \\
+\midrule\endfirsthead
+\toprule Topic & Decision \\
+\midrule\endhead
+Architecture & Python modular monolith; Linux first; one authoritative scheduler and one Snakemake process per run. \\
+PF distribution & One or more PFs per Git repository; official and third-party catalogues; arbitrary approved Git URLs. \\
+Repository contract & Static \code{repository.json} with explicit executable entries and per-PF dependency aliases. \\
+Dependencies & Exact transitive lock, multiple versions permitted, no silent upgrades; no hidden managed PF execution inside executable PFs. \\
+Data transport & Files only: ordered manifest-backed lists of regular files; no implicit scalar or in-memory transport. \\
+Environment & Dedicated immutable venv per executable installation. \\
+Isolation & Linux production sandbox required; fail closed if unavailable. Hard resource enforcement remains an acceptance requirement. \\
+Persistence & SQLite WAL; JSON graph versions and explicit foreign-key reference tables; logs on disk. \\
+API & Named MQTT operations and correlated replies; broker ACLs; recoverable snapshots. \\
+Nyx & One unique device per server; MQTT for all administration and execution; live broker acceptance required. \\
+Recovery & Persistent worker identity, completion receipts, immutable inputs and environments; retry/resume by new attempt. \\
+Scope boundary & Static DAGs, batch collections, selected targets and concurrent runs required; Nyx Lab addon included; dynamic fan-out, conditional loops, shared cache and cluster backend deferred. \\
+Public hosting & Deliver catalogue source and deployment; live domain publication depends on owner-controlled DNS/hosting. \\
+\bottomrule
+\end{longtable}
+
+\section{Technical references}
+These references establish the capabilities and interfaces on which the proposed design relies. They do not replace integration tests or imply that an implementation has already been validated.
+\begin{itemize}
+    \item Snakemake, rules and resource declarations: \url{https://snakemake.readthedocs.io/en/stable/snakefiles/rules.html}
+    \item Snakemake, command-line execution: \url{https://snakemake.readthedocs.io/en/stable/executing/cli.html}
+    \item Nyx Assistant addon: \url{https://github.com/nyxlib/nyx-assistant}
+    \item Nyx Lab addon loader: \url{https://github.com/nyxlib/nyx-lab/blob/main/src/stores/addon.js}
+    \item Nyx Webpack plugin: \url{https://github.com/nyxlib/nyx-webpack-plugin}
+    \item Nyx Python implementation: \url{https://github.com/nyxlib/nyx-node/tree/main/nyx}
+    \item Nyx Python node source: \url{https://raw.githubusercontent.com/nyxlib/nyx-node/main/nyx/node.py}
+    \item Nyx installation: \url{https://www.nyxlib.org/installation}
+    \item Git commit reference resolution: \url{https://git-scm.com/docs/git-rev-parse}
+    \item Python virtual environments: \url{https://docs.python.org/3.12/library/venv.html}
+\end{itemize}
+
+
+\section{Implementation status and production acceptance}
+This specification describes Nyx Pipeline 1.0.0 and the PF SDK 0.2.0. The server, SDK, client, schemas, deployment configuration and catalogue are the implementation reference. The preceding requirements and acceptance cases describe the intended behavior; they are not claims of successful certification. In particular:
+\begin{longtable}{@{}L{39mm}L{111mm}@{}}
+\toprule Area & Current contract and remaining acceptance work \\
+\midrule\endfirsthead
+\toprule Area & Current contract and remaining acceptance work \\
+\midrule\endhead
+Git, SDK and graphs & Executable-only PF installations, dependency locks, Files-only slots and explicit Merge nodes. Production installation isolation and external dependency availability must be verified separately. \\
+Execution & Persistent scheduled and immediate runs, per-run resource admission, Snakemake dry run, task staging and receipts. Validate concurrent engine execution, crash recovery and operating-system resource limits on the deployment host. \\
+MQTT & Named operation registry, role validation, expiry, duplicate receipts and optimistic draft revision checking. Real broker ACL/TLS policy and native Nyx integration require deployment acceptance. \\
+Client & Vue 3 addon using native Nyx Lab components and Bootstrap 6 alpha 2 patterns. Date-time scheduling uses the local timezone. The graphical build and runtime layout require acceptance in Nyx Lab. \\
+Monitoring & Heartbeats and bounded snapshot polling; durable event replay and cursor-based logs remain outstanding. \\
+Downloads & Bounded chunked MQTT reads, with a 128 MiB browser assembly limit. High-volume streaming remains outside the current client contract. \\
+Security & Broker-side authorization is mandatory. Reference ACL is realm-scoped. Credentials in environment bindings are sensitive plaintext; no credential vault is implemented. Production installer isolation, audit completeness and physical resource enforcement require further acceptance. \\
+Distribution & GPL-3.0-only; the source archive omits examples and test suites. The build workflow is not an integration certification. \\
+\bottomrule
+\end{longtable}
+The official catalogue remains \url{https://pfs.nyxlib.org/}. To rebuild this document, run \code{pdflatex -interaction=nonstopmode -halt-on-error specification.tex} in \code{docs/} twice (or until references stabilize). The PDF is distributed alongside its source.
+
+\end{document}

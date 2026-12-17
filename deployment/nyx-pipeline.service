@@ -1,0 +1,20 @@
+[Unit]
+Description=Nyx scientific pipeline server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nyx-pipeline
+Group=nyx-pipeline
+UMask=0077
+Environment=PATH=/opt/nyx-pipeline/venv/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=/opt/nyx-pipeline
+ExecStart=/opt/nyx-pipeline/venv/bin/nyx-pipeline --config /etc/nyx-pipeline/config.json
+Restart=on-failure
+# A service stop intentionally terminates every descendant. Run recovery detects interruption.
+KillMode=control-group
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

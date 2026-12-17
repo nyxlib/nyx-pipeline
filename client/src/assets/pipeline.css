@@ -1,0 +1,210 @@
+/*--------------------------------------------------------------------------------------------------------------------*/
+
+@import url('@xyflow/vue/style.css');
+
+/*--------------------------------------------------------------------------------------------------------------------*/
+/* LAYOUT                                                                                                             */
+/*--------------------------------------------------------------------------------------------------------------------*/
+
+.nyx-flex-content {
+    min-height: 0;
+    min-width: 0;
+}
+
+.nyx-pipeline .nyx-notice {
+    max-height: 25vh;
+}
+
+.nyx-pipeline .nyx-pre-wrap,
+.nyx-pipeline .nyx-log {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.nyx-pipeline .nyx-log {
+    max-height: 45vh;
+}
+
+.nyx-pipeline .nyx-environment-name {
+    max-width: 40%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/*--------------------------------------------------------------------------------------------------------------------*/
+/* WORKFLOW EDITOR                                                                                                    */
+/*--------------------------------------------------------------------------------------------------------------------*/
+
+.nyx-pipeline .nyx-editor-layout,
+.nyx-pipeline .nyx-editor-workspace {
+    flex: 1 1 0;
+}
+
+.nyx-pipeline .nyx-palette {
+    flex: 0 0 15rem;
+}
+
+.nyx-pipeline .nyx-palette-item {
+    cursor: grab;
+}
+
+.nyx-pipeline .nyx-canvas {
+    overflow: hidden;
+    isolation: isolate;
+    background-color: var(--bs-tertiary-bg, var(--bs-body-bg, Canvas));
+    background-image: radial-gradient(var(--bs-border-color, color-mix(in srgb, currentColor 20%, transparent)) 0.55px, transparent 0.55px);
+    background-size: 9px 9px;
+}
+
+.nyx-pipeline .nyx-canvas .vue-flow {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+
+    --nyx-selection-color: var(--bs-primary, #0d6efd);
+
+    --xy-background-color: transparent;
+    --xy-edge-stroke: var(--bs-secondary-color, currentColor);
+    --xy-edge-stroke-selected: var(--nyx-selection-color);
+    --xy-connectionline-stroke: var(--bs-primary);
+    --xy-controls-button-background-color: var(--bs-body-bg, Canvas);
+    --xy-controls-button-background-color-hover: var(--bs-tertiary-bg, Canvas);
+    --xy-controls-button-color: var(--bs-body-color, CanvasText);
+    --xy-controls-button-color-hover: var(--bs-body-color, CanvasText);
+    --xy-controls-button-border-color: var(--bs-border-color, currentColor);
+}
+
+.nyx-pipeline .nyx-canvas .vue-flow__edge.selected .vue-flow__edge-path {
+    stroke: var(--nyx-selection-color);
+}
+
+/*--------------------------------------------------------------------------------------------------------------------*/
+/* GRAPH CLIPPING                                                                                                     */
+/*--------------------------------------------------------------------------------------------------------------------*/
+
+/* Clip at the canvas boundary, never at the translated or scaled graph origin. */
+
+.nyx-pipeline .nyx-canvas .vue-flow__renderer,
+.nyx-pipeline .nyx-canvas .vue-flow__pane,
+.nyx-pipeline .nyx-canvas .vue-flow__viewport,
+.nyx-pipeline .nyx-canvas .vue-flow__nodes,
+.nyx-pipeline .nyx-canvas .vue-flow__edges,
+.nyx-pipeline .nyx-canvas .vue-flow__edges svg,
+.nyx-pipeline .nyx-canvas .vue-flow__connectionline {
+    overflow: visible !important;
+}
+
+.nyx-pipeline .nyx-canvas .vue-flow__viewport {
+    contain: none;
+    clip-path: none;
+}
+
+/*--------------------------------------------------------------------------------------------------------------------*/
+
+.nyx-pipeline .nyx-pf-node {
+    min-width: 150px;
+    max-width: 230px;
+    border-radius: var(--bs-border-radius-sm, 0.25rem);
+}
+
+.nyx-pipeline .nyx-pf-node > .card-header {
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+}
+
+.nyx-pipeline .nyx-pf-node.nyx-pf-selected {
+    outline: 2px solid var(--nyx-selection-color);
+    outline-offset: 2px;
+}
+
+.nyx-pipeline .nyx-pf-slot {
+    min-height: 20px;
+    color: var(--bs-body-color, CanvasText);
+}
+
+.nyx-pipeline .nyx-pf-slot .vue-flow__handle {
+    width: 9px;
+    height: 9px;
+    background-color: var(--bs-body-color, CanvasText);
+    border: 1px solid var(--bs-body-bg, Canvas);
+}
+
+.nyx-pipeline .nyx-pf-slot .vue-flow__handle-left {
+    left: -9px;
+}
+
+.nyx-pipeline .nyx-pf-slot .vue-flow__handle-right {
+    right: -9px;
+}
+
+/*--------------------------------------------------------------------------------------------------------------------*/
+/* PROPERTY HEADERS                                                                                                   */
+/*--------------------------------------------------------------------------------------------------------------------*/
+
+.nyx-pipeline .card-header.nyx-properties-header {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    text-align: left !important;
+    gap: 0.25rem;
+}
+
+.nyx-pipeline .card-header.nyx-properties-header > span {
+    font-weight: normal;
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto !important;
+    margin: 0 !important;
+    text-align: left !important;
+    white-space: nowrap;
+}
+
+.nyx-pipeline .card-header.nyx-properties-header > button {
+    flex: 0 0 auto;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 0 0.25rem;
+    white-space: nowrap;
+}
+
+/*--------------------------------------------------------------------------------------------------------------------*/
+/* PROPERTY FORMS                                                                                                     */
+/*--------------------------------------------------------------------------------------------------------------------*/
+
+.nyx-pipeline .nyx-property-forms .form-field > label {
+    margin-bottom: 0;
+}
+
+/*--------------------------------------------------------------------------------------------------------------------*/
+/* RESPONSIVE EDITOR                                                                                                  */
+/*--------------------------------------------------------------------------------------------------------------------*/
+
+@media (max-width: 767px) {
+    .nyx-pipeline .nyx-editor-layout {
+        flex-direction: column;
+        overflow: auto;
+    }
+
+    .nyx-pipeline .nyx-palette {
+        flex: 0 0 auto;
+        width: 100%;
+        max-height: 15rem;
+    }
+
+    .nyx-pipeline .nyx-editor-workspace {
+        flex: 0 0 auto;
+    }
+
+    .nyx-pipeline .nyx-editor-layout .nyx-canvas {
+        height: 350px !important;
+    }
+
+    .nyx-pipeline .nyx-editor-workspace > .h-100,
+    .nyx-pipeline .nyx-editor-workspace > .h-100 > div > .h-100 {
+        height: auto !important;
+    }
+}
+
+/*--------------------------------------------------------------------------------------------------------------------*/

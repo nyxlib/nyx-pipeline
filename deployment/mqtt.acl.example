@@ -1,0 +1,30 @@
+# Example Mosquitto ACL for a trusted Pipeline realm. Adapt to the existing
+# Nyx broker's authorization system. Do not overwrite unrelated Nyx ACLs.
+# Client IDs are correlation identifiers, not authentication identities.
+
+user pipeline-server
+topic read nyx/pipeline/PIPELINE_SERVER/request/+/+/+
+topic write nyx/pipeline/PIPELINE_SERVER/reply/+/+
+topic write nyx/pipeline/PIPELINE_SERVER/events
+
+user pipeline-reader
+topic write nyx/pipeline/PIPELINE_SERVER/request/reader/+/+
+topic read nyx/pipeline/PIPELINE_SERVER/reply/+/+
+topic read nyx/pipeline/PIPELINE_SERVER/events
+
+user pipeline-operator
+topic write nyx/pipeline/PIPELINE_SERVER/request/reader/+/+
+topic write nyx/pipeline/PIPELINE_SERVER/request/operator/+/+
+topic read nyx/pipeline/PIPELINE_SERVER/reply/+/+
+topic read nyx/pipeline/PIPELINE_SERVER/events
+
+user pipeline-admin
+topic write nyx/pipeline/PIPELINE_SERVER/request/reader/+/+
+topic write nyx/pipeline/PIPELINE_SERVER/request/operator/+/+
+topic write nyx/pipeline/PIPELINE_SERVER/request/admin/+/+
+topic read nyx/pipeline/PIPELINE_SERVER/reply/+/+
+topic read nyx/pipeline/PIPELINE_SERVER/events
+
+# Restrict retained publishes on request topics through broker policy.
+# The native Nyx callback does not expose the retain flag. Requests also expire.
+# Reply topic read rights above are realm-wide, NOT per-user confidential.

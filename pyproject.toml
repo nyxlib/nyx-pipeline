@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nyx-pipeline"
+version = "1.0.0"
+requires-python = ">=3.12"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+dependencies = ["pydantic>=2.10,<3", "httpx>=0.27,<1", "psutil>=6,<8", "nyx-pipeline-pf==0.2.0", "snakemake>=9,<10", "nyx-node>=1.0.0b5,<2"]
+
+
+[project.scripts]
+nyx-pipeline = "nyx_pipeline.__main__:main"
+
+[tool.setuptools]
+packages = ["nyx_pipeline", "nyx_pipeline.nyx_rpc"]

@@ -1,0 +1,175 @@
+{
+    "$defs": {
+        "Dependency": {
+            "additionalProperties": false,
+            "description": "Local PF or an explicitly identified external PF.",
+            "properties": {
+                "local_pf": {
+                    "anyOf": [
+                        {
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Local Pf"
+                },
+                "repository": {
+                    "anyOf": [
+                        {
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Repository"
+                },
+                "URL": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Url"
+                },
+                "ref": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/Reference"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null
+                },
+                "pf": {
+                    "anyOf": [
+                        {
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Pf"
+                }
+            },
+            "title": "Dependency",
+            "type": "object"
+        },
+        "Entry": {
+            "additionalProperties": false,
+            "description": "A declared executable repository entry.",
+            "properties": {
+                "id": {
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+                    "title": "Id",
+                    "type": "string"
+                },
+                "kind": {
+                    "const": "executable",
+                    "title": "Kind",
+                    "type": "string"
+                },
+                "entry": {
+                    "title": "Entry",
+                    "type": "string"
+                },
+                "dependencies": {
+                    "patternProperties": {
+                        "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$": {
+                            "$ref": "#/$defs/Dependency"
+                        }
+                    },
+                    "title": "Dependencies",
+                    "type": "object"
+                }
+            },
+            "required": [
+                "id",
+                "kind",
+                "entry"
+            ],
+            "title": "Entry",
+            "type": "object"
+        },
+        "Reference": {
+            "additionalProperties": false,
+            "description": "Explicit Git reference, never an ambiguous revision expression.",
+            "properties": {
+                "type": {
+                    "enum": [
+                        "branch",
+                        "tag",
+                        "commit"
+                    ],
+                    "title": "Type",
+                    "type": "string"
+                },
+                "value": {
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "title": "Value",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "type",
+                "value"
+            ],
+            "title": "Reference",
+            "type": "object"
+        }
+    },
+    "additionalProperties": false,
+    "description": "Static repository bootstrap contract.",
+    "properties": {
+        "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+        },
+        "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+            "title": "Id",
+            "type": "string"
+        },
+        "name": {
+            "title": "Name",
+            "type": "string"
+        },
+        "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+        },
+        "processing_functions": {
+            "items": {
+                "$ref": "#/$defs/Entry"
+            },
+            "title": "Processing Functions",
+            "type": "array"
+        }
+    },
+    "required": [
+        "id",
+        "name",
+        "processing_functions"
+    ],
+    "title": "Manifest",
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

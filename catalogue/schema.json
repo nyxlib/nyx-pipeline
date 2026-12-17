@@ -1,0 +1,52 @@
+{
+    "$defs": {
+        "Entry": {
+            "additionalProperties": false,
+            "description": "The official Nyx catalogue entry contract.",
+            "properties": {
+                "name": {
+                    "title": "Name",
+                    "type": "string"
+                },
+                "description": {
+                    "title": "Description",
+                    "type": "string"
+                },
+                "URL": {
+                    "title": "Url",
+                    "type": "string"
+                },
+                "tag": {
+                    "title": "Tag",
+                    "type": "string"
+                },
+                "keywords": {
+                    "items": {
+                        "type": "string"
+                    },
+                    "title": "Keywords",
+                    "type": "array"
+                },
+                "licence": {
+                    "title": "Licence",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name",
+                "description",
+                "URL",
+                "tag",
+                "keywords",
+                "licence"
+            ],
+            "title": "Entry",
+            "type": "object"
+        }
+    },
+    "items": {
+        "$ref": "#/$defs/Entry"
+    },
+    "type": "array",
+    "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
